@@ -22,6 +22,8 @@ const TYPE_LABELS: Record<string, string> = {
   fast_food: 'Fast food',
   restaurant: 'Restaurant',
   restroom: 'Restroom',
+  rest_area: 'Rest area',
+  travel_center: 'Travel center',
 };
 
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
