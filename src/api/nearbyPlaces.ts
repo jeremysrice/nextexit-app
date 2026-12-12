@@ -1,4 +1,4 @@
-// Loads real places near a point.
+// Loads real places near the user's location.
 // First choice: this app's server (API_URL + /api/nearby), which looks places up with Geoapify.
 // Fallback: Overpass at overpass.private.coffee (keyless, allows browser calls).
 
@@ -34,12 +34,8 @@ export const KIND_LABELS: Record<PlaceKind, string> = {
   travel_center: "Travel center",
 };
 
-/** A fixed point on I-95 on the north side of Richmond, VA. */
-export const NEXT_EXIT = {
-  label: "I-95 near Richmond, VA",
-  lat: 37.588,
-  lon: -77.458,
-};
+/** Where to search from. */
+export type SearchPoint = { lat: number; lon: number };
 
 const RADIUS_METERS = 5000;
 const TIMEOUT_MS = 10_000;
@@ -86,13 +82,13 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-function distanceKm(lat: number, lon: number) {
+function distanceKm(from: SearchPoint, lat: number, lon: number) {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat - NEXT_EXIT.lat);
-  const dLon = toRad(lon - NEXT_EXIT.lon);
+  const dLat = toRad(lat - from.lat);
+  const dLon = toRad(lon - from.lon);
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(NEXT_EXIT.lat)) *
+    Math.cos(toRad(from.lat)) *
       Math.cos(toRad(lat)) *
       Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.sqrt(a));
@@ -136,11 +132,17 @@ type ServerPlace = {
 } | null;
 
 /** Places from this app's server, in the order it sends them. */
-async function fromServer(): Promise<Place[]> {
+/** Rounds to 3 decimals (about 100 m) as plain text like "37.588", which the server accepts. */
+function roundCoordinate(value: number) {
+  return value.toFixed(3);
+}
+
+async function fromServer(point: SearchPoint): Promise<Place[]> {
   if (!API_URL) {
     throw new Error("EXPO_PUBLIC_API_URL is not set.");
   }
-  const { lat, lon } = NEXT_EXIT;
+  const lat = roundCoordinate(point.lat);
+  const lon = roundCoordinate(point.lon);
   const response = await fetchWithTimeout(`${API_URL}/api/nearby?lat=${lat}&lon=${lon}`);
   const json = await readJson(response);
   if (!Array.isArray(json)) {
@@ -176,8 +178,9 @@ type OverpassElement = {
   tags?: Record<string, string>;
 };
 
-async function fromOverpass(): Promise<Place[]> {
-  const { lat, lon } = NEXT_EXIT;
+async function fromOverpass(point: SearchPoint): Promise<Place[]> {
+  const lat = roundCoordinate(point.lat);
+  const lon = roundCoordinate(point.lon);
   const around = `(around:${RADIUS_METERS},${lat},${lon})`;
   const query = `[out:json][timeout:8];
 (
@@ -223,18 +226,18 @@ out center;`;
       }),
       latitude: pLat,
       longitude: pLon,
-      distanceKm: distanceKm(pLat, pLon),
+      distanceKm: distanceKm(point, pLat, pLon),
     });
   }
   return nearestFirst(places);
 }
 
-/** Nearest places to NEXT_EXIT. Tries this app's server, then Overpass. */
-export async function fetchNearbyPlaces(): Promise<Place[]> {
+/** Nearest places to a point. Tries this app's server, then Overpass. */
+export async function fetchNearbyPlaces(point: SearchPoint): Promise<Place[]> {
   try {
-    return await fromServer();
+    return await fromServer(point);
   } catch (serverError) {
     console.warn("Server nearby lookup failed, trying Overpass", serverError);
-    return await fromOverpass();
+    return await fromOverpass(point);
   }
 }

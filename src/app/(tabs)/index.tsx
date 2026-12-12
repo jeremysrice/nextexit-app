@@ -1,9 +1,10 @@
+import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { fetchNearbyPlaces, KIND_LABELS, NEXT_EXIT, type Place } from '@/api/nearbyPlaces';
+import { fetchNearbyPlaces, KIND_LABELS, type Place, type SearchPoint } from '@/api/nearbyPlaces';
 import { ExternalLink } from '@/components/external-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -12,8 +13,34 @@ import { useTheme } from '@/hooks/use-theme';
 import { apiFetch, getToken } from '@/lib/api';
 
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
+const LOCATION_TIMEOUT_MS = 10_000;
 
-type Status = 'loading' | 'error' | 'ready';
+type Status = 'loading' | 'noLocation' | 'error' | 'ready';
+
+/**
+ * The user's location, or null if they say no, it errors,
+ * or no location comes back within 10 seconds of permission being given.
+ */
+async function getUserLocation(): Promise<SearchPoint | null> {
+  try {
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (!permission.granted) return null;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS);
+    });
+    try {
+      const position = await Promise.race([Location.getCurrentPositionAsync(), timeout]);
+      if (!position) return null;
+      return { lat: position.coords.latitude, lon: position.coords.longitude };
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return null;
+  }
+}
 
 export default function NearbyScreen() {
   const theme = useTheme();
@@ -23,23 +50,59 @@ export default function NearbyScreen() {
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
   const [errorId, setErrorId] = useState<string | null>(null);
+  // Each load gets a number; results from an older load (or after leaving the screen) are ignored.
+  const loadId = useRef(0);
+  // The location the current list was (or is being) loaded for, so Try again can reuse it.
+  const lastPoint = useRef<SearchPoint | null>(null);
 
-  // Load nearby places once, when the screen first opens.
-  useEffect(() => {
-    let active = true;
-    fetchNearbyPlaces()
-      .then((result) => {
-        if (!active) return;
-        setPlaces(result);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (active) setStatus('error');
-      });
-    return () => {
-      active = false;
-    };
+  // Load places near a location. Server first, then Overpass (inside fetchNearbyPlaces).
+  const loadPlaces = useCallback(async (point: SearchPoint, id: number) => {
+    try {
+      const result = await fetchNearbyPlaces(point);
+      if (id !== loadId.current) return;
+      setPlaces(result);
+      setStatus('ready');
+    } catch {
+      if (id === loadId.current) setStatus('error');
+    }
   }, []);
+
+  // Ask for the user's location, then load places near it. No location means no stops.
+  const load = useCallback(async () => {
+    const id = ++loadId.current;
+    setStatus('loading');
+
+    const point = await getUserLocation();
+    if (id !== loadId.current) return;
+    lastPoint.current = point;
+    if (!point) {
+      setPlaces([]);
+      setStatus('noLocation');
+      return;
+    }
+    await loadPlaces(point, id);
+  }, [loadPlaces]);
+
+  // After a failed lookup: try the same location again without asking for location again.
+  const retryPlaces = useCallback(() => {
+    const point = lastPoint.current;
+    if (!point) {
+      load();
+      return;
+    }
+    const id = ++loadId.current;
+    setStatus('loading');
+    loadPlaces(point, id);
+  }, [load, loadPlaces]);
+
+  // Load once when the screen first opens.
+  useEffect(() => {
+    const ids = loadId;
+    load();
+    return () => {
+      ids.current += 1;
+    };
+  }, [load]);
 
   // Check for a token each time the tab comes into view (for example, after logging in).
   useFocusEffect(
@@ -98,15 +161,22 @@ export default function NearbyScreen() {
 
   let message: string | null = null;
   if (status === 'loading') message = 'Loading...';
+  else if (status === 'noLocation') message = 'Turn on location to see stops near you.';
   else if (status === 'error') message = FAILED;
   else if (places.length === 0) message = 'No stops found nearby.';
+
+  // Try again: ask for location again if there was none; otherwise reuse the same location.
+  const tryAgain =
+    status === 'noLocation' ? load : status === 'error' ? retryPlaces : null;
 
   const header = (
     <ThemedView style={styles.header}>
       <ThemedText type="subtitle">Nearby</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {NEXT_EXIT.label}
-      </ThemedText>
+      {status === 'ready' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Showing stops near you
+        </ThemedText>
+      )}
       {loggedIn === false && (
         <ThemedView type="backgroundElement" style={styles.loginPrompt}>
           <ThemedText type="small">Log in to save stops.</ThemedText>
@@ -138,6 +208,20 @@ export default function NearbyScreen() {
             <ThemedText style={styles.centerText} themeColor="textSecondary">
               {message}
             </ThemedText>
+            {tryAgain && (
+              <Pressable
+                onPress={tryAgain}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.tryAgainButton,
+                  { backgroundColor: theme.text },
+                  pressed && styles.dimmed,
+                ]}>
+                <ThemedText type="small" style={{ color: theme.background }}>
+                  Try again
+                </ThemedText>
+              </Pressable>
+            )}
           </ThemedView>
         </ThemedView>
       ) : (
@@ -222,8 +306,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
   },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three },
   centerText: { textAlign: 'center' },
+  tryAgainButton: {
+    borderRadius: Spacing.two,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.four,
+  },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
   saveButton: {
     alignSelf: 'flex-start',
