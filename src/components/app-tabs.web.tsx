@@ -55,11 +55,14 @@ export function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
       <View style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          NextExit
-        </ThemedText>
+        {/* Road-sign trim: a thin white line just inside the green edge. */}
+        <View style={styles.signTrim}>
+          <ThemedText type="smallBold" style={styles.brandText}>
+            NextExit
+          </ThemedText>
 
-        {props.children}
+          {props.children}
+        </View>
       </View>
     </View>
   );
@@ -75,15 +78,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
+    // The green edge outside the white trim: about 4 pixels.
+    padding: Spacing.one,
     borderRadius: Spacing.five,
     flexDirection: 'row',
-    alignItems: 'center',
     flexGrow: 1,
-    gap: Spacing.two,
     maxWidth: MaxContentWidth,
     backgroundColor: SignColors.highwayGreen,
+  },
+  signTrim: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.four,
+    borderWidth: Spacing.half,
+    borderColor: SignColors.onSign,
+    // 4 pixels less than the outer corner, so the trim curves evenly with the green edge.
+    borderRadius: Spacing.five - Spacing.one,
   },
   brandText: {
     marginRight: 'auto',

@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Linking, Modal, Platform, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fetchNearbyPlaces, KIND_LABELS, type Place, type SearchPoint } from '@/api/nearbyPlaces';
@@ -274,56 +274,59 @@ export default function NearbyScreen() {
             const saving = savingId === item.id;
             return (
               <ThemedView type="backgroundElement" style={styles.card}>
-                <ThemedText type="smallBold" style={styles.cardText}>
-                  {item.name}
-                </ThemedText>
-                <ThemedText type="small" style={styles.cardTextMuted}>
-                  {KIND_LABELS[item.kind]}
-                  {formatMiles(item.distanceKm) && ` · ${formatMiles(item.distanceKm)}`}
-                </ThemedText>
-                <ThemedText type="small" style={styles.cardTextMuted}>
-                  {item.address ?? 'No address listed'}
-                </ThemedText>
-                {loggedIn !== false && (
+                {/* Road-sign trim: a thin white line just inside the blue edge. */}
+                <View style={styles.cardTrim}>
+                  <ThemedText type="smallBold" style={styles.cardText}>
+                    {item.name}
+                  </ThemedText>
+                  <ThemedText type="small" style={styles.cardTextMuted}>
+                    {KIND_LABELS[item.kind]}
+                    {formatMiles(item.distanceKm) && ` · ${formatMiles(item.distanceKm)}`}
+                  </ThemedText>
+                  <ThemedText type="small" style={styles.cardTextMuted}>
+                    {item.address ?? 'No address listed'}
+                  </ThemedText>
+                  {loggedIn !== false && (
+                    <Pressable
+                      onPress={() => handleSave(item)}
+                      disabled={saved || savingId !== null}
+                      accessibilityRole="button"
+                      accessibilityLabel={saved ? `${item.name} saved` : `Save ${item.name}`}
+                      accessibilityState={{ disabled: saved || savingId !== null }}
+                      style={({ pressed }) => [
+                        styles.saveButton,
+                        styles.cardButton,
+                        (pressed || (!saved && savingId !== null)) && styles.dimmed,
+                      ]}>
+                      <ThemedText type="small" style={styles.cardButtonText}>
+                        {saved ? 'Saved' : saving ? 'Saving…' : 'Save'}
+                      </ThemedText>
+                    </Pressable>
+                  )}
+                  {errorId === item.id && (
+                    <ThemedText type="small" style={styles.cardError}>
+                      {FAILED}
+                    </ThemedText>
+                  )}
                   <Pressable
-                    onPress={() => handleSave(item)}
-                    disabled={saved || savingId !== null}
+                    onPress={() => showDirections(item)}
                     accessibilityRole="button"
-                    accessibilityLabel={saved ? `${item.name} saved` : `Save ${item.name}`}
-                    accessibilityState={{ disabled: saved || savingId !== null }}
+                    accessibilityLabel={`Directions to ${item.name}`}
                     style={({ pressed }) => [
                       styles.saveButton,
                       styles.cardButton,
-                      (pressed || (!saved && savingId !== null)) && styles.dimmed,
+                      pressed && styles.dimmed,
                     ]}>
                     <ThemedText type="small" style={styles.cardButtonText}>
-                      {saved ? 'Saved' : saving ? 'Saving…' : 'Save'}
+                      Directions
                     </ThemedText>
                   </Pressable>
-                )}
-                {errorId === item.id && (
-                  <ThemedText type="small" style={styles.cardError}>
-                    {FAILED}
-                  </ThemedText>
-                )}
-                <Pressable
-                  onPress={() => showDirections(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Directions to ${item.name}`}
-                  style={({ pressed }) => [
-                    styles.saveButton,
-                    styles.cardButton,
-                    pressed && styles.dimmed,
-                  ]}>
-                  <ThemedText type="small" style={styles.cardButtonText}>
-                    Directions
-                  </ThemedText>
-                </Pressable>
-                {directionsErrorId === item.id && (
-                  <ThemedText type="small" style={styles.cardError}>
-                    Couldn&apos;t open directions.
-                  </ThemedText>
-                )}
+                  {directionsErrorId === item.id && (
+                    <ThemedText type="small" style={styles.cardError}>
+                      Couldn&apos;t open directions.
+                    </ThemedText>
+                  )}
+                </View>
               </ThemedView>
             );
           }}
@@ -427,12 +430,18 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.one,
-    // A blue service sign: blue face with a thin white border all the way around.
+    // A blue service sign: blue face; the white trim sits about 4 pixels in.
+    padding: Spacing.one,
     backgroundColor: SignColors.servicesBlue,
-    borderWidth: 2,
+  },
+  cardTrim: {
+    gap: Spacing.one,
+    // 4 + 2 + 10 = 16: content sits as far from the card edge as before.
+    padding: 10,
+    borderWidth: Spacing.half,
     borderColor: SignColors.onSign,
+    // 4 pixels less than the outer corner, so the trim curves evenly with the blue edge.
+    borderRadius: Spacing.three - Spacing.one,
   },
   cardText: { color: SignColors.onSign },
   cardTextMuted: { color: SignColors.onSignMuted },

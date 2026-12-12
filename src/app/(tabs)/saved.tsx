@@ -1,6 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Linking, Modal, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
+import {
+  FlatList,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HighwayBackground } from '@/components/highway-background';
@@ -262,136 +271,139 @@ export default function SavedScreen() {
               typeof item.latitude === 'number' && typeof item.longitude === 'number';
             return (
               <ThemedView type="backgroundElement" style={styles.card}>
-                <ThemedText type="smallBold" style={styles.cardText}>
-                  {item.name}
-                </ThemedText>
-                <ThemedText type="small" style={styles.cardTextMuted}>
-                  {TYPE_LABELS[item.type] ?? item.type}
-                </ThemedText>
-                {!!item.address && (
-                  <ThemedText type="small" style={styles.cardTextMuted}>
-                    {item.address}
+                {/* Road-sign trim: a thin white line just inside the blue edge. */}
+                <View style={styles.cardTrim}>
+                  <ThemedText type="smallBold" style={styles.cardText}>
+                    {item.name}
                   </ThemedText>
-                )}
-
-                {editing ? (
-                  <ThemedView style={styles.editBox}>
-                    <TextInput
-                      style={styles.noteInput}
-                      value={draft}
-                      onChangeText={setDraft}
-                      maxLength={NOTE_MAX}
-                      multiline
-                      autoFocus
-                      editable={!savingNote}
-                      placeholder="Add a note"
-                      placeholderTextColor={NOTE_PLACEHOLDER}
-                      accessibilityLabel={`Note for ${item.name}`}
-                    />
+                  <ThemedText type="small" style={styles.cardTextMuted}>
+                    {TYPE_LABELS[item.type] ?? item.type}
+                  </ThemedText>
+                  {!!item.address && (
                     <ThemedText type="small" style={styles.cardTextMuted}>
-                      {draft.length}/{NOTE_MAX}
+                      {item.address}
                     </ThemedText>
-                    <ThemedView style={styles.editButtons}>
-                      <Pressable
-                        onPress={cancelEdit}
-                        disabled={savingNote}
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: savingNote }}
-                        style={({ pressed }) => [
-                          styles.smallButton,
-                          styles.cardOutlineButton,
-                          (pressed || savingNote) && styles.dimmed,
-                        ]}>
-                        <ThemedText type="small" style={styles.cardText}>
-                          Cancel
+                  )}
+
+                  {editing ? (
+                    <ThemedView style={styles.editBox}>
+                      <TextInput
+                        style={styles.noteInput}
+                        value={draft}
+                        onChangeText={setDraft}
+                        maxLength={NOTE_MAX}
+                        multiline
+                        autoFocus
+                        editable={!savingNote}
+                        placeholder="Add a note"
+                        placeholderTextColor={NOTE_PLACEHOLDER}
+                        accessibilityLabel={`Note for ${item.name}`}
+                      />
+                      <ThemedText type="small" style={styles.cardTextMuted}>
+                        {draft.length}/{NOTE_MAX}
+                      </ThemedText>
+                      <ThemedView style={styles.editButtons}>
+                        <Pressable
+                          onPress={cancelEdit}
+                          disabled={savingNote}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: savingNote }}
+                          style={({ pressed }) => [
+                            styles.smallButton,
+                            styles.cardOutlineButton,
+                            (pressed || savingNote) && styles.dimmed,
+                          ]}>
+                          <ThemedText type="small" style={styles.cardText}>
+                            Cancel
+                          </ThemedText>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => saveNote(item._id)}
+                          disabled={savingNote}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: savingNote }}
+                          style={({ pressed }) => [
+                            styles.smallButton,
+                            styles.cardButton,
+                            (pressed || savingNote) && styles.dimmed,
+                          ]}>
+                          <ThemedText type="small" style={styles.cardButtonText}>
+                            {savingNote ? 'Saving...' : 'Save'}
+                          </ThemedText>
+                        </Pressable>
+                      </ThemedView>
+                      {noteError && (
+                        <ThemedText type="small" style={styles.cardError}>
+                          {noteError}
                         </ThemedText>
-                      </Pressable>
+                      )}
+                    </ThemedView>
+                  ) : (
+                    <>
+                      {!!item.note && (
+                        <ThemedText type="small" style={styles.cardTextMuted}>
+                          {item.note}
+                        </ThemedText>
+                      )}
                       <Pressable
-                        onPress={() => saveNote(item._id)}
-                        disabled={savingNote}
+                        onPress={() => startEdit(item)}
+                        disabled={otherEditing}
                         accessibilityRole="button"
-                        accessibilityState={{ disabled: savingNote }}
+                        accessibilityLabel={
+                          item.note ? `Edit note for ${item.name}` : `Add a note to ${item.name}`
+                        }
+                        accessibilityState={{ disabled: otherEditing }}
                         style={({ pressed }) => [
                           styles.smallButton,
+                          styles.noteButton,
                           styles.cardButton,
-                          (pressed || savingNote) && styles.dimmed,
+                          (pressed || otherEditing) && styles.dimmed,
                         ]}>
                         <ThemedText type="small" style={styles.cardButtonText}>
-                          {savingNote ? 'Saving...' : 'Save'}
+                          {item.note ? '✎' : '✎ Add a note'}
                         </ThemedText>
                       </Pressable>
-                    </ThemedView>
-                    {noteError && (
-                      <ThemedText type="small" style={styles.cardError}>
-                        {noteError}
-                      </ThemedText>
-                    )}
-                  </ThemedView>
-                ) : (
-                  <>
-                    {!!item.note && (
-                      <ThemedText type="small" style={styles.cardTextMuted}>
-                        {item.note}
-                      </ThemedText>
-                    )}
+                    </>
+                  )}
+
+                  {hasLocation && (
                     <Pressable
-                      onPress={() => startEdit(item)}
-                      disabled={otherEditing}
+                      onPress={() => showDirections(item)}
                       accessibilityRole="button"
-                      accessibilityLabel={
-                        item.note ? `Edit note for ${item.name}` : `Add a note to ${item.name}`
-                      }
-                      accessibilityState={{ disabled: otherEditing }}
+                      accessibilityLabel={`Directions to ${item.name}`}
                       style={({ pressed }) => [
                         styles.smallButton,
                         styles.noteButton,
                         styles.cardButton,
-                        (pressed || otherEditing) && styles.dimmed,
+                        pressed && styles.dimmed,
                       ]}>
                       <ThemedText type="small" style={styles.cardButtonText}>
-                        {item.note ? '✎' : '✎ Add a note'}
+                        Directions
                       </ThemedText>
                     </Pressable>
-                  </>
-                )}
+                  )}
+                  {directionsErrorId === item._id && (
+                    <ThemedText type="small" style={styles.cardError}>
+                      Couldn&apos;t open directions.
+                    </ThemedText>
+                  )}
 
-                {hasLocation && (
                   <Pressable
-                    onPress={() => showDirections(item)}
+                    onPress={() => setConfirmStop(item)}
+                    disabled={deletingId !== null}
                     accessibilityRole="button"
-                    accessibilityLabel={`Directions to ${item.name}`}
+                    accessibilityLabel={`Delete ${item.name}`}
+                    accessibilityState={{ disabled: deletingId !== null }}
                     style={({ pressed }) => [
-                      styles.smallButton,
-                      styles.noteButton,
-                      styles.cardButton,
-                      pressed && styles.dimmed,
+                      styles.deleteButton,
+                      styles.cardDeleteButton,
+                      (pressed || deletingId !== null) && styles.dimmed,
                     ]}>
-                    <ThemedText type="small" style={styles.cardButtonText}>
-                      Directions
+                    <ThemedText type="small" style={styles.cardDeleteText}>
+                      {deletingId === item._id ? 'Deleting…' : 'Delete'}
                     </ThemedText>
                   </Pressable>
-                )}
-                {directionsErrorId === item._id && (
-                  <ThemedText type="small" style={styles.cardError}>
-                    Couldn&apos;t open directions.
-                  </ThemedText>
-                )}
-
-                <Pressable
-                  onPress={() => setConfirmStop(item)}
-                  disabled={deletingId !== null}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete ${item.name}`}
-                  accessibilityState={{ disabled: deletingId !== null }}
-                  style={({ pressed }) => [
-                    styles.deleteButton,
-                    styles.cardDeleteButton,
-                    (pressed || deletingId !== null) && styles.dimmed,
-                  ]}>
-                  <ThemedText type="small" style={styles.cardDeleteText}>
-                    {deletingId === item._id ? 'Deleting…' : 'Delete'}
-                  </ThemedText>
-                </Pressable>
+                </View>
               </ThemedView>
             );
           }}
@@ -511,12 +523,18 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.two, marginBottom: Spacing.two, backgroundColor: 'transparent' },
   card: {
     borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.one,
-    // A blue service sign: blue face with a thin white border all the way around.
+    // A blue service sign: blue face; the white trim sits about 4 pixels in.
+    padding: Spacing.one,
     backgroundColor: SignColors.servicesBlue,
-    borderWidth: 2,
+  },
+  cardTrim: {
+    gap: Spacing.one,
+    // 4 + 2 + 10 = 16: content sits as far from the card edge as before.
+    padding: 10,
+    borderWidth: Spacing.half,
     borderColor: SignColors.onSign,
+    // 4 pixels less than the outer corner, so the trim curves evenly with the blue edge.
+    borderRadius: Spacing.three - Spacing.one,
   },
   cardText: { color: SignColors.onSign },
   cardTextMuted: { color: SignColors.onSignMuted },

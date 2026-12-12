@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HighwayBackground } from '@/components/highway-background';
@@ -58,67 +58,70 @@ export default function SettingsScreen() {
         <ThemedText type="subtitle">Settings</ThemedText>
 
         <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedText type="smallBold" style={styles.cardText}>
-            Account
-          </ThemedText>
-
-          {loggedIn === false && (
-            <>
-              <ThemedText type="small" style={styles.cardTextMuted}>
-                You&apos;re not logged in.
-              </ThemedText>
-              <ThemedView style={styles.buttons}>
-                <Pressable
-                  onPress={() => router.push('/login')}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.button,
-                    styles.cardButton,
-                    pressed && styles.dimmed,
-                  ]}>
-                  <ThemedText type="small" style={styles.cardButtonText}>
-                    Log in
-                  </ThemedText>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push('/signup')}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.button,
-                    styles.cardButton,
-                    pressed && styles.dimmed,
-                  ]}>
-                  <ThemedText type="small" style={styles.cardButtonText}>
-                    Sign up
-                  </ThemedText>
-                </Pressable>
-              </ThemedView>
-            </>
-          )}
-
-          {loggedIn === true && (
-            <Pressable
-              onPress={handleLogOut}
-              disabled={loggingOut}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: loggingOut }}
-              style={({ pressed }) => [
-                styles.button,
-                styles.logOutButton,
-                styles.cardButton,
-                (pressed || loggingOut) && styles.dimmed,
-              ]}>
-              <ThemedText type="small" style={styles.cardButtonText}>
-                Log out
-              </ThemedText>
-            </Pressable>
-          )}
-
-          {error && (
-            <ThemedText type="small" style={styles.cardError}>
-              {error}
+          {/* Road-sign trim: a thin white line just inside the blue edge. */}
+          <View style={styles.sectionTrim}>
+            <ThemedText type="smallBold" style={styles.cardText}>
+              Account
             </ThemedText>
-          )}
+
+            {loggedIn === false && (
+              <>
+                <ThemedText type="small" style={styles.cardTextMuted}>
+                  You&apos;re not logged in.
+                </ThemedText>
+                <ThemedView style={styles.buttons}>
+                  <Pressable
+                    onPress={() => router.push('/login')}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.button,
+                      styles.cardButton,
+                      pressed && styles.dimmed,
+                    ]}>
+                    <ThemedText type="small" style={styles.cardButtonText}>
+                      Log in
+                    </ThemedText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => router.push('/signup')}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.button,
+                      styles.cardButton,
+                      pressed && styles.dimmed,
+                    ]}>
+                    <ThemedText type="small" style={styles.cardButtonText}>
+                      Sign up
+                    </ThemedText>
+                  </Pressable>
+                </ThemedView>
+              </>
+            )}
+
+            {loggedIn === true && (
+              <Pressable
+                onPress={handleLogOut}
+                disabled={loggingOut}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: loggingOut }}
+                style={({ pressed }) => [
+                  styles.button,
+                  styles.logOutButton,
+                  styles.cardButton,
+                  (pressed || loggingOut) && styles.dimmed,
+                ]}>
+                <ThemedText type="small" style={styles.cardButtonText}>
+                  Log out
+                </ThemedText>
+              </Pressable>
+            )}
+
+            {error && (
+              <ThemedText type="small" style={styles.cardError}>
+                {error}
+              </ThemedText>
+            )}
+          </View>
         </ThemedView>
       </ThemedView>
     </SafeAreaView>
@@ -137,14 +140,20 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   section: {
-    gap: Spacing.two,
     marginTop: Spacing.two,
-    padding: Spacing.three,
     borderRadius: Spacing.three,
-    // A blue service sign: blue face with a thin white border all the way around.
+    // A blue service sign: blue face; the white trim sits about 4 pixels in.
+    padding: Spacing.one,
     backgroundColor: SignColors.servicesBlue,
-    borderWidth: 2,
+  },
+  sectionTrim: {
+    gap: Spacing.two,
+    // 4 + 2 + 10 = 16: content sits as far from the box edge as before.
+    padding: 10,
+    borderWidth: Spacing.half,
     borderColor: SignColors.onSign,
+    // 4 pixels less than the outer corner, so the trim curves evenly with the blue edge.
+    borderRadius: Spacing.three - Spacing.one,
   },
   buttons: { flexDirection: 'row', gap: Spacing.two, backgroundColor: 'transparent' },
   button: {
