@@ -334,9 +334,6 @@ export default function NearbyScreen() {
                     {KIND_LABELS[item.kind]}
                     {formatMiles(item.distanceKm) && ` · ${formatMiles(item.distanceKm)}`}
                   </ThemedText>
-                  <ThemedText type="small" style={styles.cardTextMuted}>
-                    {item.address ?? 'No address listed'}
-                  </ThemedText>
                   {loggedIn !== false && (
                     <Pressable
                       onPress={() => handleSave(item)}

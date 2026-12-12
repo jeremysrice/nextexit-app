@@ -279,11 +279,6 @@ export default function SavedScreen() {
                   <ThemedText type="small" style={styles.cardTextMuted}>
                     {TYPE_LABELS[item.type] ?? item.type}
                   </ThemedText>
-                  {!!item.address && (
-                    <ThemedText type="small" style={styles.cardTextMuted}>
-                      {item.address}
-                    </ThemedText>
-                  )}
 
                   {editing ? (
                     <ThemedView style={styles.editBox}>
