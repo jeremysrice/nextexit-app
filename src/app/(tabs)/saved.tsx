@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -27,6 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
+const NOTE_MAX = 200;
 
 type Status = 'loading' | 'loggedOut' | 'error' | 'ready';
 
@@ -37,6 +38,10 @@ export default function SavedScreen() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState<Stop | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
 
   // Reload every time the tab comes into view, so the list is fresh after logging in.
   useFocusEffect(
@@ -102,6 +107,7 @@ export default function SavedScreen() {
       }
       // Only remove the stop once the server has confirmed the delete.
       setStops((current) => current.filter((stop) => stop._id !== id));
+      if (editingId === id) setEditingId(null);
     } catch {
       setDeleteError(FAILED);
     } finally {
@@ -114,6 +120,59 @@ export default function SavedScreen() {
     const id = confirmStop._id;
     setConfirmStop(null);
     handleDelete(id);
+  }
+
+  function startEdit(stop: Stop) {
+    if (editingId !== null) return; // only one stop at a time
+    setEditingId(stop._id);
+    setDraft(stop.note ?? '');
+    setNoteError(null);
+  }
+
+  function cancelEdit() {
+    if (savingNote) return;
+    setEditingId(null);
+    setDraft('');
+    setNoteError(null);
+  }
+
+  async function saveNote(id: string) {
+    if (savingNote) return;
+    setSavingNote(true);
+    setNoteError(null);
+
+    try {
+      // An empty note tells the server to clear it.
+      const response = await apiFetch(`/stops/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ note: draft }),
+      });
+      if (response.status === 401) {
+        router.replace('/login');
+        return;
+      }
+      let data: { note?: unknown; error?: unknown } | null = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+      if (!response.ok) {
+        setNoteError(typeof data?.error === 'string' && data.error ? data.error : FAILED);
+        return;
+      }
+      // Only change the note on screen once the server has confirmed it.
+      const saved = typeof data?.note === 'string' ? data.note : undefined;
+      setStops((current) =>
+        current.map((stop) => (stop._id === id ? { ...stop, note: saved } : stop)),
+      );
+      setEditingId(null);
+      setDraft('');
+    } catch {
+      setNoteError(FAILED);
+    } finally {
+      setSavingNote(false);
+    }
   }
 
   let message: string | null = null;
@@ -152,6 +211,7 @@ export default function SavedScreen() {
           data={stops}
           keyExtractor={(stop) => stop._id}
           contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <ThemedView style={styles.header}>
               <ThemedText type="subtitle">Saved</ThemedText>
@@ -162,35 +222,119 @@ export default function SavedScreen() {
               )}
             </ThemedView>
           }
-          renderItem={({ item }) => (
-            <ThemedView type="backgroundElement" style={styles.card}>
-              <ThemedText type="smallBold">{item.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {TYPE_LABELS[item.type] ?? item.type}
-              </ThemedText>
-              {!!item.address && <ThemedText type="small">{item.address}</ThemedText>}
-              {!!item.note && (
+          renderItem={({ item }) => {
+            const editing = editingId === item._id;
+            const otherEditing = editingId !== null && !editing;
+            return (
+              <ThemedView type="backgroundElement" style={styles.card}>
+                <ThemedText type="smallBold">{item.name}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {item.note}
+                  {TYPE_LABELS[item.type] ?? item.type}
                 </ThemedText>
-              )}
-              <Pressable
-                onPress={() => setConfirmStop(item)}
-                disabled={deletingId !== null}
-                accessibilityRole="button"
-                accessibilityLabel={`Delete ${item.name}`}
-                accessibilityState={{ disabled: deletingId !== null }}
-                style={({ pressed }) => [
-                  styles.deleteButton,
-                  { borderColor: theme.backgroundSelected },
-                  (pressed || deletingId !== null) && styles.dimmed,
-                ]}>
-                <ThemedText type="small" style={styles.error}>
-                  {deletingId === item._id ? 'Deleting…' : 'Delete'}
-                </ThemedText>
-              </Pressable>
-            </ThemedView>
-          )}
+                {!!item.address && <ThemedText type="small">{item.address}</ThemedText>}
+
+                {editing ? (
+                  <ThemedView type="backgroundElement" style={styles.editBox}>
+                    <TextInput
+                      style={[
+                        styles.noteInput,
+                        {
+                          color: theme.text,
+                          backgroundColor: theme.background,
+                          borderColor: theme.backgroundSelected,
+                        },
+                      ]}
+                      value={draft}
+                      onChangeText={setDraft}
+                      maxLength={NOTE_MAX}
+                      multiline
+                      autoFocus
+                      editable={!savingNote}
+                      placeholder="Add a note"
+                      placeholderTextColor={theme.textSecondary}
+                      accessibilityLabel={`Note for ${item.name}`}
+                    />
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {draft.length}/{NOTE_MAX}
+                    </ThemedText>
+                    <ThemedView type="backgroundElement" style={styles.editButtons}>
+                      <Pressable
+                        onPress={cancelEdit}
+                        disabled={savingNote}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: savingNote }}
+                        style={({ pressed }) => [
+                          styles.smallButton,
+                          { borderColor: theme.backgroundSelected },
+                          (pressed || savingNote) && styles.dimmed,
+                        ]}>
+                        <ThemedText type="small">Cancel</ThemedText>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => saveNote(item._id)}
+                        disabled={savingNote}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: savingNote }}
+                        style={({ pressed }) => [
+                          styles.smallButton,
+                          { backgroundColor: theme.text, borderColor: theme.text },
+                          (pressed || savingNote) && styles.dimmed,
+                        ]}>
+                        <ThemedText type="small" style={{ color: theme.background }}>
+                          {savingNote ? 'Saving...' : 'Save'}
+                        </ThemedText>
+                      </Pressable>
+                    </ThemedView>
+                    {noteError && (
+                      <ThemedText type="small" style={styles.error}>
+                        {noteError}
+                      </ThemedText>
+                    )}
+                  </ThemedView>
+                ) : (
+                  <>
+                    {!!item.note && (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {item.note}
+                      </ThemedText>
+                    )}
+                    <Pressable
+                      onPress={() => startEdit(item)}
+                      disabled={otherEditing}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        item.note ? `Edit note for ${item.name}` : `Add a note to ${item.name}`
+                      }
+                      accessibilityState={{ disabled: otherEditing }}
+                      style={({ pressed }) => [
+                        styles.smallButton,
+                        styles.noteButton,
+                        { borderColor: theme.backgroundSelected },
+                        (pressed || otherEditing) && styles.dimmed,
+                      ]}>
+                      <ThemedText type="small">{item.note ? '✎' : '✎ Add a note'}</ThemedText>
+                    </Pressable>
+                  </>
+                )}
+
+                <Pressable
+                  onPress={() => setConfirmStop(item)}
+                  disabled={deletingId !== null}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${item.name}`}
+                  accessibilityState={{ disabled: deletingId !== null }}
+                  style={({ pressed }) => [
+                    styles.deleteButton,
+                    { borderColor: theme.backgroundSelected },
+                    (pressed || deletingId !== null) && styles.dimmed,
+                  ]}>
+                  <ThemedText type="small" style={styles.error}>
+                    {deletingId === item._id ? 'Deleting…' : 'Delete'}
+                  </ThemedText>
+                </Pressable>
+              </ThemedView>
+            );
+          }}
         />
       )}
 
@@ -279,6 +423,24 @@ const styles = StyleSheet.create({
   },
   dimmed: { opacity: 0.6 },
   error: { color: '#E5484D' },
+  editBox: { gap: Spacing.two, marginTop: Spacing.two },
+  noteInput: {
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    fontSize: 16,
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  editButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },
+  smallButton: {
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.three,
+  },
+  noteButton: { alignSelf: 'flex-start', marginTop: Spacing.two },
   backdrop: {
     flex: 1,
     justifyContent: 'center',
@@ -302,7 +464,7 @@ const styles = StyleSheet.create({
   dialogButton: {
     borderWidth: 1,
     borderRadius: Spacing.two,
-    paddingVertical: Spacing.two,
+    paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
   },
 });
