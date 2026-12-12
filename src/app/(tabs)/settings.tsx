@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HighwayBackground } from '@/components/highway-background';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
@@ -52,6 +53,7 @@ export default function SettingsScreen() {
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.flex, { backgroundColor: theme.background }]}>
+      <HighwayBackground />
       <ThemedView style={styles.content}>
         <ThemedText type="subtitle">Settings</ThemedText>
 
@@ -126,6 +128,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingHorizontal: Spacing.four,
     paddingTop: Platform.OS === 'web' ? Spacing.six : Spacing.three,
+    backgroundColor: 'transparent',
   },
   section: {
     gap: Spacing.two,

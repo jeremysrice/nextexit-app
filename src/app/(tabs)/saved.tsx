@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HighwayBackground } from '@/components/highway-background';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
@@ -214,6 +215,7 @@ export default function SavedScreen() {
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.flex, { backgroundColor: theme.background }]}>
+      <HighwayBackground />
       {status === 'loggedOut' ? (
         <ThemedView style={styles.centered}>
           <ThemedText style={styles.centerText}>Log in to see your saved stops.</ThemedText>
@@ -490,6 +492,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.three,
     padding: Spacing.four,
+    backgroundColor: 'transparent',
   },
   centerText: { textAlign: 'center' },
   list: {
@@ -501,7 +504,7 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === 'web' ? Spacing.six : Spacing.three,
     paddingBottom: BottomTabInset + Spacing.four,
   },
-  header: { gap: Spacing.two, marginBottom: Spacing.two },
+  header: { gap: Spacing.two, marginBottom: Spacing.two, backgroundColor: 'transparent' },
   card: {
     borderRadius: Spacing.three,
     padding: Spacing.three,

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fetchNearbyPlaces, KIND_LABELS, type Place, type SearchPoint } from '@/api/nearbyPlaces';
 import { ExternalLink } from '@/components/external-link';
+import { HighwayBackground } from '@/components/highway-background';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
@@ -237,6 +238,7 @@ export default function NearbyScreen() {
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.flex, { backgroundColor: theme.background }]}>
+      <HighwayBackground />
       {message ? (
         <ThemedView style={[styles.flex, styles.content]}>
           {header}
@@ -388,9 +390,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Platform.OS === 'web' ? Spacing.six : Spacing.three,
+    backgroundColor: 'transparent',
   },
   list: { gap: Spacing.three, paddingBottom: Spacing.three },
-  header: { gap: Spacing.one, marginBottom: Spacing.two },
+  header: { gap: Spacing.one, marginBottom: Spacing.two, backgroundColor: 'transparent' },
   loginPrompt: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -405,7 +408,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
   },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+    backgroundColor: 'transparent',
+  },
   centerText: { textAlign: 'center' },
   tryAgainButton: {
     borderRadius: Spacing.two,
@@ -440,6 +449,7 @@ const styles = StyleSheet.create({
     columnGap: Spacing.three,
     paddingTop: Spacing.two,
     paddingBottom: BottomTabInset + Spacing.two,
+    backgroundColor: 'transparent',
   },
   // Pop-up styles, the same as the "Delete this stop?" pop-up on the Saved tab.
   backdrop: {
