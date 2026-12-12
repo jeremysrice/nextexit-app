@@ -14,6 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { apiFetch, getToken } from '@/lib/api';
 
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
+const NO_LOCATION = 'Turn on location to see stops near you.';
 const LOCATION_TIMEOUT_MS = 10_000;
 const KM_PER_MILE = 1.609344;
 
@@ -70,38 +71,65 @@ export default function NearbyScreen() {
   const [errorId, setErrorId] = useState<string | null>(null);
   const [directionsFor, setDirectionsFor] = useState<Place | null>(null);
   const [directionsErrorId, setDirectionsErrorId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   // Each load gets a number; results from an older load (or after leaving the screen) are ignored.
   const loadId = useRef(0);
   // The location the current list was (or is being) loaded for, so Try again can reuse it.
   const lastPoint = useRef<SearchPoint | null>(null);
 
   // Load places near a location. Server first, then Overpass (inside fetchNearbyPlaces).
-  const loadPlaces = useCallback(async (point: SearchPoint, id: number) => {
+  // keepList (Refresh): on failure, keep the current list and show the error above it.
+  const loadPlaces = useCallback(async (point: SearchPoint, id: number, keepList = false) => {
     try {
       const result = await fetchNearbyPlaces(point);
       if (id !== loadId.current) return;
       setPlaces(result);
       setStatus('ready');
     } catch {
-      if (id === loadId.current) setStatus('error');
+      if (id === loadId.current) {
+        if (keepList) setRefreshError(FAILED);
+        else setStatus('error');
+      }
     }
   }, []);
 
   // Ask for the user's location, then load places near it. No location means no stops.
-  const load = useCallback(async () => {
-    const id = ++loadId.current;
-    setStatus('loading');
+  // keepList (Refresh): leave the current list on screen and show any error above it.
+  const loadFromLocation = useCallback(
+    async (keepList: boolean) => {
+      const id = ++loadId.current;
+      if (keepList) {
+        setRefreshing(true);
+        setRefreshError(null);
+      } else {
+        setStatus('loading');
+      }
 
-    const point = await getUserLocation();
-    if (id !== loadId.current) return;
-    lastPoint.current = point;
-    if (!point) {
-      setPlaces([]);
-      setStatus('noLocation');
-      return;
-    }
-    await loadPlaces(point, id);
-  }, [loadPlaces]);
+      try {
+        const point = await getUserLocation();
+        if (id !== loadId.current) return;
+        if (!point && keepList) {
+          setRefreshError(NO_LOCATION);
+          return;
+        }
+        lastPoint.current = point;
+        if (!point) {
+          setPlaces([]);
+          setStatus('noLocation');
+          return;
+        }
+        await loadPlaces(point, id, keepList);
+      } finally {
+        if (keepList) setRefreshing(false);
+      }
+    },
+    [loadPlaces],
+  );
+
+  const load = useCallback(() => loadFromLocation(false), [loadFromLocation]);
+  // Refresh: get a fresh location and reload, keeping the current list on screen meanwhile.
+  const refresh = useCallback(() => loadFromLocation(true), [loadFromLocation]);
 
   // After a failed lookup: try the same location again without asking for location again.
   const retryPlaces = useCallback(() => {
@@ -198,7 +226,7 @@ export default function NearbyScreen() {
 
   let message: string | null = null;
   if (status === 'loading') message = 'Loading...';
-  else if (status === 'noLocation') message = 'Turn on location to see stops near you.';
+  else if (status === 'noLocation') message = NO_LOCATION;
   else if (status === 'error') message = FAILED;
   else if (places.length === 0) message = 'No stops found nearby.';
 
@@ -208,7 +236,25 @@ export default function NearbyScreen() {
 
   const header = (
     <ThemedView style={styles.header}>
-      <ThemedText type="subtitle">Nearby</ThemedText>
+      <ThemedView style={styles.titleRow}>
+        <ThemedText type="subtitle">Nearby</ThemedText>
+        {status === 'ready' && (
+          <Pressable
+            onPress={refresh}
+            disabled={refreshing}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: refreshing }}
+            style={({ pressed }) => [
+              styles.refreshButton,
+              styles.signButton,
+              (pressed || refreshing) && styles.dimmed,
+            ]}>
+            <ThemedText type="small" style={styles.signButtonText}>
+              {refreshing ? 'Refreshing...' : 'Refresh'}
+            </ThemedText>
+          </Pressable>
+        )}
+      </ThemedView>
       {status === 'ready' && (
         <ThemedText type="small" themeColor="textSecondary">
           Showing stops near you
@@ -230,6 +276,11 @@ export default function NearbyScreen() {
             </ThemedText>
           </Pressable>
         </ThemedView>
+      )}
+      {status === 'ready' && refreshError && (
+        <ThemedText type="small" style={styles.error}>
+          {refreshError}
+        </ThemedText>
       )}
     </ThemedView>
   );
@@ -401,6 +452,19 @@ const styles = StyleSheet.create({
   },
   list: { gap: Spacing.three, paddingBottom: Spacing.three },
   header: { gap: Spacing.one, marginBottom: Spacing.two, backgroundColor: 'transparent' },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    backgroundColor: 'transparent',
+  },
+  refreshButton: {
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.three,
+  },
   loginPrompt: {
     flexDirection: 'row',
     alignItems: 'center',
