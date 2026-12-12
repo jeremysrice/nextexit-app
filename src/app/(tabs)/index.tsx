@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Linking, Modal, Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fetchNearbyPlaces, KIND_LABELS, type Place, type SearchPoint } from '@/api/nearbyPlaces';
@@ -15,6 +15,13 @@ import { apiFetch, getToken } from '@/lib/api';
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
 const LOCATION_TIMEOUT_MS = 10_000;
 const KM_PER_MILE = 1.609344;
+
+// Standard web links for directions; each opens the app if it's installed.
+const DIRECTIONS_LINKS = [
+  { label: 'Google Maps', url: (ll: string) => `https://www.google.com/maps/dir/?api=1&destination=${ll}` },
+  { label: 'Waze', url: (ll: string) => `https://waze.com/ul?ll=${ll}&navigate=yes` },
+  { label: 'Apple Maps', url: (ll: string) => `https://maps.apple.com/?daddr=${ll}` },
+];
 
 /** "1.2 mi" from a distance in km ("< 0.1 mi" when very close), or null if there's no distance. */
 function formatMiles(km: number | null): string | null {
@@ -60,6 +67,8 @@ export default function NearbyScreen() {
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
   const [errorId, setErrorId] = useState<string | null>(null);
+  const [directionsFor, setDirectionsFor] = useState<Place | null>(null);
+  const [directionsErrorId, setDirectionsErrorId] = useState<string | null>(null);
   // Each load gets a number; results from an older load (or after leaving the screen) are ignored.
   const loadId = useRef(0);
   // The location the current list was (or is being) loaded for, so Try again can reuse it.
@@ -169,6 +178,23 @@ export default function NearbyScreen() {
     }
   }
 
+  function showDirections(place: Place) {
+    setDirectionsErrorId(null);
+    setDirectionsFor(place);
+  }
+
+  // Opens the chosen maps app. Nothing is sent to the server.
+  async function openDirections(makeUrl: (ll: string) => string) {
+    const place = directionsFor;
+    if (!place) return;
+    setDirectionsFor(null);
+    try {
+      await Linking.openURL(makeUrl(`${place.latitude},${place.longitude}`));
+    } catch {
+      setDirectionsErrorId(place.id);
+    }
+  }
+
   let message: string | null = null;
   if (status === 'loading') message = 'Loading...';
   else if (status === 'noLocation') message = 'Turn on location to see stops near you.';
@@ -274,6 +300,22 @@ export default function NearbyScreen() {
                     {FAILED}
                   </ThemedText>
                 )}
+                <Pressable
+                  onPress={() => showDirections(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Directions to ${item.name}`}
+                  style={({ pressed }) => [
+                    styles.saveButton,
+                    { borderColor: theme.backgroundSelected },
+                    pressed && styles.dimmed,
+                  ]}>
+                  <ThemedText type="small">Directions</ThemedText>
+                </Pressable>
+                {directionsErrorId === item.id && (
+                  <ThemedText type="small" style={styles.error}>
+                    Couldn&apos;t open directions.
+                  </ThemedText>
+                )}
               </ThemedView>
             );
           }}
@@ -288,6 +330,48 @@ export default function NearbyScreen() {
           <ThemedText type="linkPrimary">Powered by Geoapify</ThemedText>
         </ExternalLink>
       </ThemedView>
+
+      <Modal
+        visible={directionsFor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDirectionsFor(null)}>
+        <ThemedView style={styles.backdrop}>
+          <ThemedView type="backgroundElement" style={styles.dialog}>
+            <ThemedText type="smallBold">Directions</ThemedText>
+            {directionsFor && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {directionsFor.name}
+              </ThemedText>
+            )}
+            <ThemedView type="backgroundElement" style={styles.directionsButtons}>
+              {DIRECTIONS_LINKS.map((link) => (
+                <Pressable
+                  key={link.label}
+                  onPress={() => openDirections(link.url)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.dialogButton,
+                    { borderColor: theme.backgroundSelected },
+                    pressed && styles.dimmed,
+                  ]}>
+                  <ThemedText type="small">{link.label}</ThemedText>
+                </Pressable>
+              ))}
+              <Pressable
+                onPress={() => setDirectionsFor(null)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.dialogButton,
+                  { borderColor: theme.backgroundSelected },
+                  pressed && styles.dimmed,
+                ]}>
+                <ThemedText type="small">Cancel</ThemedText>
+              </Pressable>
+            </ThemedView>
+          </ThemedView>
+        </ThemedView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -344,4 +428,27 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
     paddingBottom: BottomTabInset + Spacing.two,
   },
+  // Pop-up styles, the same as the "Delete this stop?" pop-up on the Saved tab.
+  backdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.four,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: 320,
+    borderRadius: Spacing.three,
+    padding: Spacing.four,
+    gap: Spacing.two,
+  },
+  dialogButton: {
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    alignItems: 'center',
+  },
+  directionsButtons: { gap: Spacing.two, marginTop: Spacing.two },
 });

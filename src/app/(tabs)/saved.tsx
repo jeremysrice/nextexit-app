@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
+import { FlatList, Linking, Modal, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -14,6 +14,8 @@ type Stop = {
   name: string;
   type: string;
   address?: string;
+  latitude?: number;
+  longitude?: number;
   note?: string;
 };
 
@@ -29,6 +31,13 @@ const TYPE_LABELS: Record<string, string> = {
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
 const NOTE_MAX = 200;
 
+// Standard web links for directions; each opens the app if it's installed.
+const DIRECTIONS_LINKS = [
+  { label: 'Google Maps', url: (ll: string) => `https://www.google.com/maps/dir/?api=1&destination=${ll}` },
+  { label: 'Waze', url: (ll: string) => `https://waze.com/ul?ll=${ll}&navigate=yes` },
+  { label: 'Apple Maps', url: (ll: string) => `https://maps.apple.com/?daddr=${ll}` },
+];
+
 type Status = 'loading' | 'loggedOut' | 'error' | 'ready';
 
 export default function SavedScreen() {
@@ -42,6 +51,8 @@ export default function SavedScreen() {
   const [draft, setDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [directionsFor, setDirectionsFor] = useState<Stop | null>(null);
+  const [directionsErrorId, setDirectionsErrorId] = useState<string | null>(null);
 
   // Reload every time the tab comes into view, so the list is fresh after logging in.
   useFocusEffect(
@@ -175,6 +186,23 @@ export default function SavedScreen() {
     }
   }
 
+  function showDirections(stop: Stop) {
+    setDirectionsErrorId(null);
+    setDirectionsFor(stop);
+  }
+
+  // Opens the chosen maps app. Nothing is sent to the server.
+  async function openDirections(makeUrl: (ll: string) => string) {
+    const stop = directionsFor;
+    if (!stop) return;
+    setDirectionsFor(null);
+    try {
+      await Linking.openURL(makeUrl(`${stop.latitude},${stop.longitude}`));
+    } catch {
+      setDirectionsErrorId(stop._id);
+    }
+  }
+
   let message: string | null = null;
   if (status === 'loading') message = 'Loading...';
   else if (status === 'error') message = FAILED;
@@ -225,6 +253,8 @@ export default function SavedScreen() {
           renderItem={({ item }) => {
             const editing = editingId === item._id;
             const otherEditing = editingId !== null && !editing;
+            const hasLocation =
+              typeof item.latitude === 'number' && typeof item.longitude === 'number';
             return (
               <ThemedView type="backgroundElement" style={styles.card}>
                 <ThemedText type="smallBold">{item.name}</ThemedText>
@@ -317,6 +347,26 @@ export default function SavedScreen() {
                   </>
                 )}
 
+                {hasLocation && (
+                  <Pressable
+                    onPress={() => showDirections(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Directions to ${item.name}`}
+                    style={({ pressed }) => [
+                      styles.smallButton,
+                      styles.noteButton,
+                      { borderColor: theme.backgroundSelected },
+                      pressed && styles.dimmed,
+                    ]}>
+                    <ThemedText type="small">Directions</ThemedText>
+                  </Pressable>
+                )}
+                {directionsErrorId === item._id && (
+                  <ThemedText type="small" style={styles.error}>
+                    Couldn&apos;t open directions.
+                  </ThemedText>
+                )}
+
                 <Pressable
                   onPress={() => setConfirmStop(item)}
                   disabled={deletingId !== null}
@@ -373,6 +423,50 @@ export default function SavedScreen() {
                 <ThemedText type="small" style={styles.error}>
                   Delete
                 </ThemedText>
+              </Pressable>
+            </ThemedView>
+          </ThemedView>
+        </ThemedView>
+      </Modal>
+
+      <Modal
+        visible={directionsFor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDirectionsFor(null)}>
+        <ThemedView style={styles.backdrop}>
+          <ThemedView type="backgroundElement" style={styles.dialog}>
+            <ThemedText type="smallBold">Directions</ThemedText>
+            {directionsFor && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {directionsFor.name}
+              </ThemedText>
+            )}
+            <ThemedView type="backgroundElement" style={styles.directionsButtons}>
+              {DIRECTIONS_LINKS.map((link) => (
+                <Pressable
+                  key={link.label}
+                  onPress={() => openDirections(link.url)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.dialogButton,
+                    styles.directionsOption,
+                    { borderColor: theme.backgroundSelected },
+                    pressed && styles.dimmed,
+                  ]}>
+                  <ThemedText type="small">{link.label}</ThemedText>
+                </Pressable>
+              ))}
+              <Pressable
+                onPress={() => setDirectionsFor(null)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.dialogButton,
+                  styles.directionsOption,
+                  { borderColor: theme.backgroundSelected },
+                  pressed && styles.dimmed,
+                ]}>
+                <ThemedText type="small">Cancel</ThemedText>
               </Pressable>
             </ThemedView>
           </ThemedView>
@@ -467,4 +561,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
   },
+  directionsButtons: { gap: Spacing.two, marginTop: Spacing.two },
+  directionsOption: { alignItems: 'center', paddingVertical: Spacing.two },
 });
