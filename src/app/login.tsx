@@ -37,7 +37,7 @@ function serverError(data: ServerBody): string | null {
 
 export default function LoginScreen() {
   const theme = useTheme();
-  const { created } = useLocalSearchParams<{ created?: string }>();
+  const { created, reset } = useLocalSearchParams<{ created?: string; reset?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -110,6 +110,11 @@ export default function LoginScreen() {
                 Account created. Please log in.
               </ThemedText>
             )}
+            {reset === '1' && (
+              <ThemedText type="small" style={styles.success}>
+                Password updated. Please log in.
+              </ThemedText>
+            )}
 
             <TextInput
               style={inputStyle}
@@ -164,6 +169,9 @@ export default function LoginScreen() {
               </ThemedText>
             )}
 
+            <Link href="/forgot-password">
+              <ThemedText type="linkPrimary">Forgot password?</ThemedText>
+            </Link>
             <Link href="/signup" replace>
               <ThemedText type="linkPrimary">Don&apos;t have an account? Sign up</ThemedText>
             </Link>
