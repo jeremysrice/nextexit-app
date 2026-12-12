@@ -23,6 +23,8 @@ export type Place = {
   longitude: number;
   /** Distance from the search point, in km, or null if the server didn't send one. */
   distanceKm: number | null;
+  /** Highway exit number as text (e.g. "84B"), or null if there isn't one. */
+  exit: string | null;
 };
 
 export const KIND_LABELS: Record<PlaceKind, string> = {
@@ -129,6 +131,7 @@ type ServerPlace = {
   latitude?: unknown;
   longitude?: unknown;
   distanceKm?: unknown;
+  exit?: unknown;
 } | null;
 
 /** Places from this app's server, in the order it sends them. */
@@ -151,7 +154,7 @@ async function fromServer(point: SearchPoint): Promise<Place[]> {
 
   const places: Place[] = [];
   json.forEach((item: ServerPlace, index) => {
-    const { name, type, address, latitude, longitude, distanceKm } = item ?? {};
+    const { name, type, address, latitude, longitude, distanceKm, exit } = item ?? {};
     if (!isPlaceKind(type) || typeof latitude !== "number" || typeof longitude !== "number") {
       return;
     }
@@ -164,6 +167,7 @@ async function fromServer(point: SearchPoint): Promise<Place[]> {
       latitude,
       longitude,
       distanceKm: typeof distanceKm === "number" ? distanceKm : null,
+      exit: typeof exit === "string" && exit.trim() ? exit.trim() : null,
     });
   });
   return places;
@@ -227,6 +231,7 @@ out center;`;
       latitude: pLat,
       longitude: pLon,
       distanceKm: distanceKm(point, pLat, pLon),
+      exit: null,
     });
   }
   return nearestFirst(places);

@@ -389,9 +389,18 @@ export default function NearbyScreen() {
               <ThemedView type="backgroundElement" style={styles.card}>
                 {/* Road-sign trim: a thin white line just inside the blue edge. */}
                 <View style={styles.cardTrim}>
-                  <ThemedText type="smallBold" style={styles.cardText}>
-                    {item.name}
-                  </ThemedText>
+                  <View style={styles.cardTopRow}>
+                    <ThemedText type="smallBold" style={[styles.cardText, styles.cardName]}>
+                      {item.name}
+                    </ThemedText>
+                    {item.exit && (
+                      <View style={styles.exitTab}>
+                        <ThemedText type="smallBold" style={styles.cardText}>
+                          Exit {item.exit}
+                        </ThemedText>
+                      </View>
+                    )}
+                  </View>
                   <ThemedText type="small" style={styles.cardTextMuted}>
                     {KIND_LABELS[item.kind]}
                     {formatMiles(item.distanceKm) && ` · ${formatMiles(item.distanceKm)}`}
@@ -567,6 +576,21 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three - Spacing.one,
   },
   cardText: { color: SignColors.onSign },
+  // Name on the left, exit tab in the top-right corner.
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
+  cardName: { flex: 1 },
+  // Exit tab: white outline and white text on the blue card, like the card's own trim.
+  exitTab: {
+    borderWidth: Spacing.half,
+    borderColor: SignColors.onSign,
+    borderRadius: Spacing.one,
+    paddingHorizontal: Spacing.two,
+  },
   cardTextMuted: { color: SignColors.onSignMuted },
   // White buttons with blue text on the blue cards: Save, Directions.
   cardButton: { backgroundColor: SignColors.onSign, borderColor: SignColors.onSign },
