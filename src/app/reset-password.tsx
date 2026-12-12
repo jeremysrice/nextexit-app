@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -42,6 +43,8 @@ export default function ResetPasswordScreen() {
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,31 +148,63 @@ export default function ResetPasswordScreen() {
               </>
             ) : (
               <>
-                <TextInput
-                  style={inputStyle}
-                  placeholder="New password (at least 8 characters)"
-                  placeholderTextColor={theme.textSecondary}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  editable={!loading}
-                />
-                <TextInput
-                  style={inputStyle}
-                  placeholder="Confirm new password"
-                  placeholderTextColor={theme.textSecondary}
-                  value={confirm}
-                  onChangeText={setConfirm}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  editable={!loading}
-                  onSubmitEditing={handleSave}
-                />
+                <View style={styles.passwordRow}>
+                  <TextInput
+                    style={[inputStyle, styles.passwordInput]}
+                    placeholder="New password (at least 8 characters)"
+                    placeholderTextColor={theme.textSecondary}
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoComplete="new-password"
+                    textContentType="newPassword"
+                    editable={!loading}
+                  />
+                  <Pressable
+                    onPress={() => setShowPassword((v) => !v)}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Hide new password' : 'Show new password'}
+                    style={({ pressed }) => [
+                      styles.button,
+                      styles.toggle,
+                      { backgroundColor: theme.text },
+                      pressed && styles.dimmed,
+                    ]}>
+                    <ThemedText style={{ color: theme.background }}>
+                      {showPassword ? 'Hide' : 'Show'}
+                    </ThemedText>
+                  </Pressable>
+                </View>
+                <View style={styles.passwordRow}>
+                  <TextInput
+                    style={[inputStyle, styles.passwordInput]}
+                    placeholder="Confirm new password"
+                    placeholderTextColor={theme.textSecondary}
+                    value={confirm}
+                    onChangeText={setConfirm}
+                    secureTextEntry={!showConfirm}
+                    autoCapitalize="none"
+                    autoComplete="new-password"
+                    textContentType="newPassword"
+                    editable={!loading}
+                    onSubmitEditing={handleSave}
+                  />
+                  <Pressable
+                    onPress={() => setShowConfirm((v) => !v)}
+                    accessibilityRole="button"
+                    accessibilityLabel={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                    style={({ pressed }) => [
+                      styles.button,
+                      styles.toggle,
+                      { backgroundColor: theme.text },
+                      pressed && styles.dimmed,
+                    ]}>
+                    <ThemedText style={{ color: theme.background }}>
+                      {showConfirm ? 'Hide' : 'Show'}
+                    </ThemedText>
+                  </Pressable>
+                </View>
 
                 <Pressable
                   onPress={handleSave}
@@ -229,6 +264,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
   },
+  passwordRow: { flexDirection: 'row', gap: Spacing.two },
+  passwordInput: { flex: 1 },
+  toggle: { paddingHorizontal: Spacing.three, minWidth: 72, justifyContent: 'center' },
   button: {
     borderRadius: Spacing.three,
     paddingVertical: 14,

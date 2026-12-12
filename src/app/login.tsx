@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -40,6 +41,7 @@ export default function LoginScreen() {
   const { created, reset } = useLocalSearchParams<{ created?: string; reset?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,19 +139,35 @@ export default function LoginScreen() {
               textContentType="emailAddress"
               editable={!loading}
             />
-            <TextInput
-              style={inputStyle}
-              placeholder="Password"
-              placeholderTextColor={theme.textSecondary}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="current-password"
-              textContentType="password"
-              editable={!loading}
-              onSubmitEditing={handleLogin}
-            />
+            <View style={styles.passwordRow}>
+              <TextInput
+                style={[inputStyle, styles.passwordInput]}
+                placeholder="Password"
+                placeholderTextColor={theme.textSecondary}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoComplete="current-password"
+                textContentType="password"
+                editable={!loading}
+                onSubmitEditing={handleLogin}
+              />
+              <Pressable
+                onPress={() => setShowPassword((v) => !v)}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                style={({ pressed }) => [
+                  styles.button,
+                  styles.toggle,
+                  { backgroundColor: theme.text },
+                  pressed && styles.dimmed,
+                ]}>
+                <ThemedText style={{ color: theme.background }}>
+                  {showPassword ? 'Hide' : 'Show'}
+                </ThemedText>
+              </Pressable>
+            </View>
 
             <Pressable
               onPress={handleLogin}
@@ -213,6 +231,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
   },
+  passwordRow: { flexDirection: 'row', gap: Spacing.two },
+  passwordInput: { flex: 1 },
+  toggle: { paddingHorizontal: Spacing.three, minWidth: 72, justifyContent: 'center' },
   button: {
     borderRadius: Spacing.three,
     paddingVertical: 14,
