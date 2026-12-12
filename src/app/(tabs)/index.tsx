@@ -168,6 +168,21 @@ export default function NearbyScreen() {
     autoRefreshState.current = { status, refreshing, savingId, directionsFor };
   });
 
+  // Each time Nearby comes back into view (for example, after saving a new Distance in Settings),
+  // reload so the list uses the saved distance. The first view is already loaded by the effect above.
+  const seenFirstFocus = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!seenFirstFocus.current) {
+        seenFirstFocus.current = true;
+        return;
+      }
+      // A ready list stays on screen while it refreshes; otherwise start over (asks for location again).
+      if (autoRefreshState.current.status === 'ready') refresh();
+      else load();
+    }, [load, refresh]),
+  );
+
   // Auto-refresh every AUTO_REFRESH_MS, but only while Nearby is focused and the app or tab is visible.
   // Each tick is skipped unless the list is ready and nothing else (refresh, save, Directions pop-up) is going on.
   useFocusEffect(
@@ -382,6 +397,22 @@ export default function NearbyScreen() {
           keyExtractor={(place) => place.id}
           contentContainerStyle={[styles.content, styles.list]}
           ListHeaderComponent={header}
+          ListFooterComponent={
+            <Pressable
+              onPress={() => router.navigate('/settings')}
+              accessibilityRole="button"
+              accessibilityLabel="More: change search distance in Settings"
+              style={({ pressed }) => [
+                styles.tryAgainButton,
+                styles.moreButton,
+                styles.signButton,
+                pressed && styles.dimmed,
+              ]}>
+              <ThemedText type="small" style={styles.signButtonText}>
+                More
+              </ThemedText>
+            </Pressable>
+          }
           renderItem={({ item }) => {
             const saved = savedIds.has(item.id);
             const saving = savingId === item.id;
@@ -560,6 +591,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
   },
+  moreButton: { alignSelf: 'center' },
   card: {
     borderRadius: Spacing.three,
     // A blue service sign: blue face; the white trim sits about 4 pixels in.

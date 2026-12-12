@@ -2,6 +2,9 @@
 // First choice: this app's server (API_URL + /api/nearby), which looks places up with Geoapify.
 // Fallback: Overpass at overpass.private.coffee (keyless, allows browser calls).
 
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
 import { API_URL } from "@/constants/api";
 
 // The same type names the server uses for saved stops.
@@ -39,11 +42,49 @@ export const KIND_LABELS: Record<PlaceKind, string> = {
 /** Where to search from. */
 export type SearchPoint = { lat: number; lon: number };
 
-const RADIUS_METERS = 5000;
 const TIMEOUT_MS = 10_000;
 const MAX_PLACES = 20;
+const METERS_PER_MILE = 1609.344;
 
 const OVERPASS_URL = "https://overpass.private.coffee/api/interpreter";
+
+// Search distance, saved on this device (no login needed), the same way the login token is saved.
+const DISTANCE_KEY = "distanceMiles";
+export const MIN_DISTANCE_MILES = 1;
+export const MAX_DISTANCE_MILES = 10;
+export const DEFAULT_DISTANCE_MILES = 3;
+
+/** A whole number of miles from 1 to 10. */
+function clampDistance(miles: number) {
+  return Math.min(MAX_DISTANCE_MILES, Math.max(MIN_DISTANCE_MILES, Math.round(miles)));
+}
+
+/** The saved search distance in miles, or 3 if none is saved (or it can't be read). */
+export async function getDistanceMiles(): Promise<number> {
+  try {
+    const stored =
+      Platform.OS === "web"
+        ? localStorage.getItem(DISTANCE_KEY)
+        : await SecureStore.getItemAsync(DISTANCE_KEY);
+    const miles = Number(stored);
+    return stored !== null && Number.isInteger(miles) &&
+      miles >= MIN_DISTANCE_MILES && miles <= MAX_DISTANCE_MILES
+      ? miles
+      : DEFAULT_DISTANCE_MILES;
+  } catch {
+    return DEFAULT_DISTANCE_MILES;
+  }
+}
+
+/** Saves the search distance as a whole number of miles from 1 to 10. */
+export async function setDistanceMiles(miles: number): Promise<void> {
+  const value = String(clampDistance(miles));
+  if (Platform.OS === "web") {
+    localStorage.setItem(DISTANCE_KEY, value);
+    return;
+  }
+  await SecureStore.setItemAsync(DISTANCE_KEY, value);
+}
 
 // OSM tag (key=value) for each kind of place.
 const TAG_KINDS: Record<string, PlaceKind> = {
@@ -140,13 +181,13 @@ function roundCoordinate(value: number) {
   return value.toFixed(3);
 }
 
-async function fromServer(point: SearchPoint): Promise<Place[]> {
+async function fromServer(point: SearchPoint, miles: number): Promise<Place[]> {
   if (!API_URL) {
     throw new Error("EXPO_PUBLIC_API_URL is not set.");
   }
   const lat = roundCoordinate(point.lat);
   const lon = roundCoordinate(point.lon);
-  const response = await fetchWithTimeout(`${API_URL}/api/nearby?lat=${lat}&lon=${lon}`);
+  const response = await fetchWithTimeout(`${API_URL}/api/nearby?lat=${lat}&lon=${lon}&miles=${miles}`);
   const json = await readJson(response);
   if (!Array.isArray(json)) {
     throw new Error("Unexpected server response.");
@@ -182,10 +223,11 @@ type OverpassElement = {
   tags?: Record<string, string>;
 };
 
-async function fromOverpass(point: SearchPoint): Promise<Place[]> {
+async function fromOverpass(point: SearchPoint, miles: number): Promise<Place[]> {
   const lat = roundCoordinate(point.lat);
   const lon = roundCoordinate(point.lon);
-  const around = `(around:${RADIUS_METERS},${lat},${lon})`;
+  const radiusMeters = Math.round(miles * METERS_PER_MILE);
+  const around = `(around:${radiusMeters},${lat},${lon})`;
   const query = `[out:json][timeout:8];
 (
   nwr["amenity"~"^(toilets|fuel|fast_food|restaurant)$"]${around};
@@ -237,12 +279,13 @@ out center;`;
   return nearestFirst(places);
 }
 
-/** Nearest places to a point. Tries this app's server, then Overpass. */
+/** Nearest places to a point, within the saved search distance. Tries this app's server, then Overpass. */
 export async function fetchNearbyPlaces(point: SearchPoint): Promise<Place[]> {
+  const miles = await getDistanceMiles();
   try {
-    return await fromServer(point);
+    return await fromServer(point, miles);
   } catch (serverError) {
     console.warn("Server nearby lookup failed, trying Overpass", serverError);
-    return await fromOverpass(point);
+    return await fromOverpass(point, miles);
   }
 }

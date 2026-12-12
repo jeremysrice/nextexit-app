@@ -1,8 +1,16 @@
+import Slider from '@react-native-community/slider';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import {
+  DEFAULT_DISTANCE_MILES,
+  getDistanceMiles,
+  MAX_DISTANCE_MILES,
+  MIN_DISTANCE_MILES,
+  setDistanceMiles,
+} from '@/api/nearbyPlaces';
 import { HighwayBackground } from '@/components/highway-background';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -16,6 +24,23 @@ export default function SettingsScreen() {
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [distance, setDistance] = useState(DEFAULT_DISTANCE_MILES);
+  const [savingDistance, setSavingDistance] = useState(false);
+  const [distanceError, setDistanceError] = useState<string | null>(null);
+
+  // Show the saved distance each time the tab comes into view (unsaved slider moves are dropped).
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setDistanceError(null);
+      getDistanceMiles().then((miles) => {
+        if (active) setDistance(miles);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   // Check for a token each time the tab comes into view.
   useFocusEffect(
@@ -49,6 +74,20 @@ export default function SettingsScreen() {
     }
   }
 
+  async function handleSaveDistance() {
+    if (savingDistance) return;
+    setSavingDistance(true);
+    setDistanceError(null);
+    try {
+      await setDistanceMiles(distance);
+      router.navigate('/');
+    } catch {
+      setDistanceError('Unable to save distance. Please try again.');
+    } finally {
+      setSavingDistance(false);
+    }
+  }
+
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
@@ -56,6 +95,52 @@ export default function SettingsScreen() {
       <HighwayBackground />
       <ThemedView style={styles.content}>
         <ThemedText type="subtitle">Settings</ThemedText>
+
+        <ThemedView type="backgroundElement" style={styles.section}>
+          {/* Road-sign trim: a thin white line just inside the blue edge. */}
+          <View style={styles.sectionTrim}>
+            <View style={styles.distanceRow}>
+              <ThemedText type="smallBold" style={styles.cardText}>
+                Distance
+              </ThemedText>
+              <ThemedText type="smallBold" style={styles.cardText}>
+                {distance} mi
+              </ThemedText>
+            </View>
+            <Slider
+              minimumValue={MIN_DISTANCE_MILES}
+              maximumValue={MAX_DISTANCE_MILES}
+              step={1}
+              value={distance}
+              onValueChange={(value) => setDistance(Math.round(value))}
+              minimumTrackTintColor={SignColors.onSign}
+              maximumTrackTintColor={SignColors.onSignMuted}
+              thumbTintColor={SignColors.onSign}
+              accessibilityLabel={`Distance, ${distance} miles`}
+              disabled={savingDistance}
+            />
+            <Pressable
+              onPress={handleSaveDistance}
+              disabled={savingDistance}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: savingDistance }}
+              style={({ pressed }) => [
+                styles.button,
+                styles.saveButton,
+                styles.cardButton,
+                (pressed || savingDistance) && styles.dimmed,
+              ]}>
+              <ThemedText type="small" style={styles.cardButtonText}>
+                {savingDistance ? 'Saving…' : 'Save'}
+              </ThemedText>
+            </Pressable>
+            {distanceError && (
+              <ThemedText type="small" style={styles.cardError}>
+                {distanceError}
+              </ThemedText>
+            )}
+          </View>
+        </ThemedView>
 
         <ThemedView type="backgroundElement" style={styles.section}>
           {/* Road-sign trim: a thin white line just inside the blue edge. */}
@@ -164,6 +249,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logOutButton: { alignSelf: 'flex-start' },
+  saveButton: { alignSelf: 'flex-start' },
+  distanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dimmed: { opacity: 0.6 },
   cardText: { color: SignColors.onSign },
   cardTextMuted: { color: SignColors.onSignMuted },
