@@ -26,6 +26,19 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+/**
+ * Highway sign colors. The same in light and dark mode; always use white text on them
+ * (contrast with white: green about 6.2:1, blue about 7.2:1).
+ */
+export const SignColors = {
+  /** Direction signs: the tab bar and nav. */
+  highwayGreen: '#00704A',
+  /** Gas, food and rest signs: stop cards and their main buttons. */
+  servicesBlue: '#0057A8',
+  /** Text and icons on either sign color. */
+  onSign: '#ffffff',
+} as const;
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */

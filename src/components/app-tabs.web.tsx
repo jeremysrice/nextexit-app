@@ -9,10 +9,9 @@ import {
 import type { ComponentProps } from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
 
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
 
 import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
 
 export default function AppTabs() {
   return (
@@ -40,13 +39,14 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typ
 export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
   return (
     <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}>
-        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
+      {/* Selected tab: a white pill with green bold text. Others: white text on the green bar. */}
+      <View style={[styles.tabButtonView, isFocused && styles.tabButtonSelected]}>
+        <ThemedText
+          type="small"
+          style={isFocused ? styles.tabTextSelected : styles.tabText}>
           {children}
         </ThemedText>
-      </ThemedView>
+      </View>
     </Pressable>
   );
 }
@@ -54,13 +54,13 @@ export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
 export function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
+      <View style={styles.innerContainer}>
         <ThemedText type="smallBold" style={styles.brandText}>
           NextExit
         </ThemedText>
 
         {props.children}
-      </ThemedView>
+      </View>
     </View>
   );
 }
@@ -83,9 +83,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: Spacing.two,
     maxWidth: MaxContentWidth,
+    backgroundColor: SignColors.highwayGreen,
   },
   brandText: {
     marginRight: 'auto',
+    color: SignColors.onSign,
   },
   pressed: {
     opacity: 0.7,
@@ -95,4 +97,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
   },
+  tabButtonSelected: { backgroundColor: SignColors.onSign },
+  tabText: { color: SignColors.onSign },
+  tabTextSelected: { color: SignColors.highwayGreen, fontWeight: 700 },
 });

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { apiFetch, getToken } from '@/lib/api';
 
@@ -307,10 +307,10 @@ export default function SavedScreen() {
                         accessibilityState={{ disabled: savingNote }}
                         style={({ pressed }) => [
                           styles.smallButton,
-                          { backgroundColor: theme.text, borderColor: theme.text },
+                          styles.signButton,
                           (pressed || savingNote) && styles.dimmed,
                         ]}>
-                        <ThemedText type="small" style={{ color: theme.background }}>
+                        <ThemedText type="small" style={styles.signButtonText}>
                           {savingNote ? 'Saving...' : 'Save'}
                         </ThemedText>
                       </Pressable>
@@ -339,10 +339,12 @@ export default function SavedScreen() {
                       style={({ pressed }) => [
                         styles.smallButton,
                         styles.noteButton,
-                        { borderColor: theme.backgroundSelected },
+                        styles.signButton,
                         (pressed || otherEditing) && styles.dimmed,
                       ]}>
-                      <ThemedText type="small">{item.note ? '✎' : '✎ Add a note'}</ThemedText>
+                      <ThemedText type="small" style={styles.signButtonText}>
+                        {item.note ? '✎' : '✎ Add a note'}
+                      </ThemedText>
                     </Pressable>
                   </>
                 )}
@@ -355,10 +357,12 @@ export default function SavedScreen() {
                     style={({ pressed }) => [
                       styles.smallButton,
                       styles.noteButton,
-                      { borderColor: theme.backgroundSelected },
+                      styles.signButton,
                       pressed && styles.dimmed,
                     ]}>
-                    <ThemedText type="small">Directions</ThemedText>
+                    <ThemedText type="small" style={styles.signButtonText}>
+                      Directions
+                    </ThemedText>
                   </Pressable>
                 )}
                 {directionsErrorId === item._id && (
@@ -451,10 +455,12 @@ export default function SavedScreen() {
                   style={({ pressed }) => [
                     styles.dialogButton,
                     styles.directionsOption,
-                    { borderColor: theme.backgroundSelected },
+                    styles.signButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small">{link.label}</ThemedText>
+                  <ThemedText type="small" style={styles.signButtonText}>
+                    {link.label}
+                  </ThemedText>
                 </Pressable>
               ))}
               <Pressable
@@ -500,6 +506,8 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.one,
+    borderLeftWidth: 4,
+    borderLeftColor: SignColors.servicesBlue,
   },
   button: {
     borderRadius: Spacing.three,
@@ -516,6 +524,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   dimmed: { opacity: 0.6 },
+  // Filled blue "services sign" buttons: note Save, pencil, Directions and the map buttons.
+  signButton: { backgroundColor: SignColors.servicesBlue, borderColor: SignColors.servicesBlue },
+  signButtonText: { color: SignColors.onSign },
   error: { color: '#E5484D' },
   editBox: { gap: Spacing.two, marginTop: Spacing.two },
   noteInput: {

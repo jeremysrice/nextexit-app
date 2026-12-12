@@ -8,7 +8,7 @@ import { fetchNearbyPlaces, KIND_LABELS, type Place, type SearchPoint } from '@/
 import { ExternalLink } from '@/components/external-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { apiFetch, getToken } from '@/lib/api';
 
@@ -250,10 +250,10 @@ export default function NearbyScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.tryAgainButton,
-                  { backgroundColor: theme.text },
+                  styles.signButton,
                   pressed && styles.dimmed,
                 ]}>
-                <ThemedText type="small" style={{ color: theme.background }}>
+                <ThemedText type="small" style={styles.signButtonText}>
                   Try again
                 </ThemedText>
               </Pressable>
@@ -287,10 +287,10 @@ export default function NearbyScreen() {
                     accessibilityState={{ disabled: saved || savingId !== null }}
                     style={({ pressed }) => [
                       styles.saveButton,
-                      { borderColor: theme.backgroundSelected },
+                      styles.signButton,
                       (pressed || (!saved && savingId !== null)) && styles.dimmed,
                     ]}>
-                    <ThemedText type="small">
+                    <ThemedText type="small" style={styles.signButtonText}>
                       {saved ? 'Saved' : saving ? 'Saving…' : 'Save'}
                     </ThemedText>
                   </Pressable>
@@ -306,10 +306,12 @@ export default function NearbyScreen() {
                   accessibilityLabel={`Directions to ${item.name}`}
                   style={({ pressed }) => [
                     styles.saveButton,
-                    { borderColor: theme.backgroundSelected },
+                    styles.signButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small">Directions</ThemedText>
+                  <ThemedText type="small" style={styles.signButtonText}>
+                    Directions
+                  </ThemedText>
                 </Pressable>
                 {directionsErrorId === item.id && (
                   <ThemedText type="small" style={styles.error}>
@@ -352,10 +354,12 @@ export default function NearbyScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.dialogButton,
-                    { borderColor: theme.backgroundSelected },
+                    styles.signButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small">{link.label}</ThemedText>
+                  <ThemedText type="small" style={styles.signButtonText}>
+                    {link.label}
+                  </ThemedText>
                 </Pressable>
               ))}
               <Pressable
@@ -408,7 +412,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
   },
-  card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
+  card: {
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.one,
+    borderLeftWidth: 4,
+    borderLeftColor: SignColors.servicesBlue,
+  },
   saveButton: {
     alignSelf: 'flex-start',
     marginTop: Spacing.two,
@@ -418,6 +428,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   dimmed: { opacity: 0.6 },
+  // Filled blue "services sign" buttons: Save, Directions, Try again and the map buttons.
+  signButton: { backgroundColor: SignColors.servicesBlue, borderColor: SignColors.servicesBlue },
+  signButtonText: { color: SignColors.onSign },
   error: { color: '#E5484D' },
   footer: {
     flexDirection: 'row',

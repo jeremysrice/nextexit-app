@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getToken, removeToken } from '@/lib/api';
 
@@ -69,10 +69,10 @@ export default function SettingsScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.button,
-                    { backgroundColor: theme.text, borderColor: theme.text },
+                    styles.signButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small" style={{ color: theme.background }}>
+                  <ThemedText type="small" style={styles.signButtonText}>
                     Log in
                   </ThemedText>
                 </Pressable>
@@ -143,5 +143,8 @@ const styles = StyleSheet.create({
   },
   logOutButton: { alignSelf: 'flex-start' },
   dimmed: { opacity: 0.6 },
+  // Filled blue "services sign" button: Log in.
+  signButton: { backgroundColor: SignColors.servicesBlue, borderColor: SignColors.servicesBlue },
+  signButtonText: { color: SignColors.onSign },
   error: { color: '#E5484D' },
 });
