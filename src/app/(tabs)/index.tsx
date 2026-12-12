@@ -14,6 +14,16 @@ import { apiFetch, getToken } from '@/lib/api';
 
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
 const LOCATION_TIMEOUT_MS = 10_000;
+const KM_PER_MILE = 1.609344;
+
+/** "1.2 mi" from a distance in km ("< 0.1 mi" when very close), or null if there's no distance. */
+function formatMiles(km: number | null): string | null {
+  if (km === null || !Number.isFinite(km)) return null;
+  const miles = km / KM_PER_MILE;
+  // Anything that would round to 0.0
+  if (miles < 0.05) return '< 0.1 mi';
+  return `${miles.toFixed(1)} mi`;
+}
 
 type Status = 'loading' | 'noLocation' | 'error' | 'ready';
 
@@ -239,6 +249,7 @@ export default function NearbyScreen() {
                 <ThemedText type="smallBold">{item.name}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {KIND_LABELS[item.kind]}
+                  {formatMiles(item.distanceKm) && ` · ${formatMiles(item.distanceKm)}`}
                 </ThemedText>
                 <ThemedText type="small">{item.address ?? 'No address listed'}</ThemedText>
                 {loggedIn !== false && (
