@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, FlatList, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fetchNearbyPlaces, KIND_LABELS, type Place, type SearchPoint } from '@/api/nearbyPlaces';
@@ -16,6 +16,8 @@ import { apiFetch, getToken } from '@/lib/api';
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
 const NO_LOCATION = 'Turn on location to see stops near you.';
 const LOCATION_TIMEOUT_MS = 10_000;
+// How often Nearby refreshes itself while it's on screen.
+const AUTO_REFRESH_MS = 2 * 60 * 1000;
 const KM_PER_MILE = 1.609344;
 
 // Standard web links for directions; each opens the app if it's installed.
@@ -59,6 +61,14 @@ async function getUserLocation(): Promise<SearchPoint | null> {
   } catch {
     return null;
   }
+}
+
+/** True when the browser tab (web) or the app (iOS/Android) is in the foreground. */
+function isAppVisible(): boolean {
+  if (Platform.OS === 'web') {
+    return typeof document === 'undefined' || document.visibilityState === 'visible';
+  }
+  return AppState.currentState === 'active';
 }
 
 export default function NearbyScreen() {
@@ -151,6 +161,58 @@ export default function NearbyScreen() {
       ids.current += 1;
     };
   }, [load]);
+
+  // The latest screen state, read by the auto-refresh timer so the timer doesn't restart on every change.
+  const autoRefreshState = useRef({ status, refreshing, savingId, directionsFor });
+  useEffect(() => {
+    autoRefreshState.current = { status, refreshing, savingId, directionsFor };
+  });
+
+  // Auto-refresh every AUTO_REFRESH_MS, but only while Nearby is focused and the app or tab is visible.
+  // Each tick is skipped unless the list is ready and nothing else (refresh, save, Directions pop-up) is going on.
+  useFocusEffect(
+    useCallback(() => {
+      let timer: ReturnType<typeof setInterval> | null = null;
+
+      function tick() {
+        const s = autoRefreshState.current;
+        if (s.status !== 'ready') return;
+        if (s.refreshing || s.savingId !== null || s.directionsFor !== null) return;
+        refresh();
+      }
+      function start() {
+        if (timer === null) timer = setInterval(tick, AUTO_REFRESH_MS);
+      }
+      function stop() {
+        if (timer !== null) {
+          clearInterval(timer);
+          timer = null;
+        }
+      }
+      function onVisibilityChange() {
+        if (isAppVisible()) start();
+        else stop();
+      }
+
+      if (isAppVisible()) start();
+
+      // Web: the browser tab's visibility. iOS/Android: the app's foreground state.
+      let unsubscribe: () => void;
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        unsubscribe = () => document.removeEventListener('visibilitychange', onVisibilityChange);
+      } else {
+        const subscription = AppState.addEventListener('change', onVisibilityChange);
+        unsubscribe = () => subscription.remove();
+      }
+
+      // Leaving Nearby: stop the timer and stop listening.
+      return () => {
+        unsubscribe();
+        stop();
+      };
+    }, [refresh]),
+  );
 
   // Check for a token each time the tab comes into view (for example, after logging in).
   useFocusEffect(
