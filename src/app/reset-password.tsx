@@ -124,6 +124,14 @@ export default function ResetPasswordScreen() {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ThemedView style={styles.topBar}>
+          <Pressable
+            onPress={() => router.replace('/')}
+            accessibilityRole="link"
+            style={({ pressed }) => pressed && styles.dimmed}>
+            <ThemedText type="linkPrimary">← Back to Nearby</ThemedText>
+          </Pressable>
+        </ThemedView>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <ThemedView style={styles.form}>
             <ThemedText type="subtitle">Reset password</ThemedText>
@@ -200,6 +208,13 @@ export default function ResetPasswordScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  topBar: {
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.two,
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',

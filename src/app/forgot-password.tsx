@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -102,6 +102,14 @@ export default function ForgotPasswordScreen() {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ThemedView style={styles.topBar}>
+          <Pressable
+            onPress={() => router.replace('/')}
+            accessibilityRole="link"
+            style={({ pressed }) => pressed && styles.dimmed}>
+            <ThemedText type="linkPrimary">← Back to Nearby</ThemedText>
+          </Pressable>
+        </ThemedView>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <ThemedView style={styles.form}>
             <ThemedText type="subtitle">Forgot password</ThemedText>
@@ -168,6 +176,13 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  topBar: {
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.two,
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
