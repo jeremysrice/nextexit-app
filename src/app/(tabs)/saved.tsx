@@ -31,6 +31,9 @@ const TYPE_LABELS: Record<string, string> = {
 
 const FAILED = 'Unable to complete requests at this time. Please try again later.';
 const NOTE_MAX = 200;
+// The note box is always white with dark text, in light and dark mode.
+const NOTE_TEXT = '#11181C';
+const NOTE_PLACEHOLDER = '#60646C'; // about 6:1 on white
 
 // Standard web links for directions; each opens the app if it's installed.
 const DIRECTIONS_LINKS = [
@@ -259,23 +262,22 @@ export default function SavedScreen() {
               typeof item.latitude === 'number' && typeof item.longitude === 'number';
             return (
               <ThemedView type="backgroundElement" style={styles.card}>
-                <ThemedText type="smallBold">{item.name}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
+                <ThemedText type="smallBold" style={styles.cardText}>
+                  {item.name}
+                </ThemedText>
+                <ThemedText type="small" style={styles.cardTextMuted}>
                   {TYPE_LABELS[item.type] ?? item.type}
                 </ThemedText>
-                {!!item.address && <ThemedText type="small">{item.address}</ThemedText>}
+                {!!item.address && (
+                  <ThemedText type="small" style={styles.cardTextMuted}>
+                    {item.address}
+                  </ThemedText>
+                )}
 
                 {editing ? (
-                  <ThemedView type="backgroundElement" style={styles.editBox}>
+                  <ThemedView style={styles.editBox}>
                     <TextInput
-                      style={[
-                        styles.noteInput,
-                        {
-                          color: theme.text,
-                          backgroundColor: theme.background,
-                          borderColor: theme.backgroundSelected,
-                        },
-                      ]}
+                      style={styles.noteInput}
                       value={draft}
                       onChangeText={setDraft}
                       maxLength={NOTE_MAX}
@@ -283,13 +285,13 @@ export default function SavedScreen() {
                       autoFocus
                       editable={!savingNote}
                       placeholder="Add a note"
-                      placeholderTextColor={theme.textSecondary}
+                      placeholderTextColor={NOTE_PLACEHOLDER}
                       accessibilityLabel={`Note for ${item.name}`}
                     />
-                    <ThemedText type="small" themeColor="textSecondary">
+                    <ThemedText type="small" style={styles.cardTextMuted}>
                       {draft.length}/{NOTE_MAX}
                     </ThemedText>
-                    <ThemedView type="backgroundElement" style={styles.editButtons}>
+                    <ThemedView style={styles.editButtons}>
                       <Pressable
                         onPress={cancelEdit}
                         disabled={savingNote}
@@ -297,10 +299,12 @@ export default function SavedScreen() {
                         accessibilityState={{ disabled: savingNote }}
                         style={({ pressed }) => [
                           styles.smallButton,
-                          { borderColor: theme.backgroundSelected },
+                          styles.cardOutlineButton,
                           (pressed || savingNote) && styles.dimmed,
                         ]}>
-                        <ThemedText type="small">Cancel</ThemedText>
+                        <ThemedText type="small" style={styles.cardText}>
+                          Cancel
+                        </ThemedText>
                       </Pressable>
                       <Pressable
                         onPress={() => saveNote(item._id)}
@@ -309,16 +313,16 @@ export default function SavedScreen() {
                         accessibilityState={{ disabled: savingNote }}
                         style={({ pressed }) => [
                           styles.smallButton,
-                          styles.signButton,
+                          styles.cardButton,
                           (pressed || savingNote) && styles.dimmed,
                         ]}>
-                        <ThemedText type="small" style={styles.signButtonText}>
+                        <ThemedText type="small" style={styles.cardButtonText}>
                           {savingNote ? 'Saving...' : 'Save'}
                         </ThemedText>
                       </Pressable>
                     </ThemedView>
                     {noteError && (
-                      <ThemedText type="small" style={styles.error}>
+                      <ThemedText type="small" style={styles.cardError}>
                         {noteError}
                       </ThemedText>
                     )}
@@ -326,7 +330,7 @@ export default function SavedScreen() {
                 ) : (
                   <>
                     {!!item.note && (
-                      <ThemedText type="small" themeColor="textSecondary">
+                      <ThemedText type="small" style={styles.cardTextMuted}>
                         {item.note}
                       </ThemedText>
                     )}
@@ -341,10 +345,10 @@ export default function SavedScreen() {
                       style={({ pressed }) => [
                         styles.smallButton,
                         styles.noteButton,
-                        styles.signButton,
+                        styles.cardButton,
                         (pressed || otherEditing) && styles.dimmed,
                       ]}>
-                      <ThemedText type="small" style={styles.signButtonText}>
+                      <ThemedText type="small" style={styles.cardButtonText}>
                         {item.note ? '✎' : '✎ Add a note'}
                       </ThemedText>
                     </Pressable>
@@ -359,16 +363,16 @@ export default function SavedScreen() {
                     style={({ pressed }) => [
                       styles.smallButton,
                       styles.noteButton,
-                      styles.signButton,
+                      styles.cardButton,
                       pressed && styles.dimmed,
                     ]}>
-                    <ThemedText type="small" style={styles.signButtonText}>
+                    <ThemedText type="small" style={styles.cardButtonText}>
                       Directions
                     </ThemedText>
                   </Pressable>
                 )}
                 {directionsErrorId === item._id && (
-                  <ThemedText type="small" style={styles.error}>
+                  <ThemedText type="small" style={styles.cardError}>
                     Couldn&apos;t open directions.
                   </ThemedText>
                 )}
@@ -381,10 +385,10 @@ export default function SavedScreen() {
                   accessibilityState={{ disabled: deletingId !== null }}
                   style={({ pressed }) => [
                     styles.deleteButton,
-                    { borderColor: theme.backgroundSelected },
+                    styles.cardDeleteButton,
                     (pressed || deletingId !== null) && styles.dimmed,
                   ]}>
-                  <ThemedText type="small" style={styles.error}>
+                  <ThemedText type="small" style={styles.cardDeleteText}>
                     {deletingId === item._id ? 'Deleting…' : 'Delete'}
                   </ThemedText>
                 </Pressable>
@@ -509,9 +513,22 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.one,
-    borderLeftWidth: 4,
-    borderLeftColor: SignColors.servicesBlue,
+    // A blue service sign: blue face with a thin white border all the way around.
+    backgroundColor: SignColors.servicesBlue,
+    borderWidth: 2,
+    borderColor: SignColors.onSign,
   },
+  cardText: { color: SignColors.onSign },
+  cardTextMuted: { color: SignColors.onSignMuted },
+  // White buttons with blue text on the blue cards: pencil, note Save, Directions.
+  cardButton: { backgroundColor: SignColors.onSign, borderColor: SignColors.onSign },
+  cardButtonText: { color: SignColors.servicesBlue },
+  // Note editor Cancel: white outline, white text, so it reads as secondary to Save.
+  cardOutlineButton: { borderColor: SignColors.onSign },
+  // Delete: white with a red border and red text, so it never looks like the blue-text buttons.
+  cardDeleteButton: { backgroundColor: SignColors.onSign, borderColor: SignColors.danger },
+  cardDeleteText: { color: SignColors.danger },
+  cardError: { color: SignColors.alertOnSign },
   button: {
     borderRadius: Spacing.three,
     paddingVertical: 14,
@@ -531,7 +548,7 @@ const styles = StyleSheet.create({
   signButton: { backgroundColor: SignColors.servicesBlue, borderColor: SignColors.servicesBlue },
   signButtonText: { color: SignColors.onSign },
   error: { color: '#E5484D' },
-  editBox: { gap: Spacing.two, marginTop: Spacing.two },
+  editBox: { gap: Spacing.two, marginTop: Spacing.two, backgroundColor: 'transparent' },
   noteInput: {
     borderWidth: 1,
     borderRadius: Spacing.two,
@@ -540,8 +557,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     minHeight: 80,
     textAlignVertical: 'top',
+    color: NOTE_TEXT,
+    backgroundColor: SignColors.onSign,
+    borderColor: SignColors.onSign,
   },
-  editButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },
+  editButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.two,
+    backgroundColor: 'transparent',
+  },
   smallButton: {
     borderWidth: 1,
     borderRadius: Spacing.two,

@@ -274,12 +274,16 @@ export default function NearbyScreen() {
             const saving = savingId === item.id;
             return (
               <ThemedView type="backgroundElement" style={styles.card}>
-                <ThemedText type="smallBold">{item.name}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
+                <ThemedText type="smallBold" style={styles.cardText}>
+                  {item.name}
+                </ThemedText>
+                <ThemedText type="small" style={styles.cardTextMuted}>
                   {KIND_LABELS[item.kind]}
                   {formatMiles(item.distanceKm) && ` · ${formatMiles(item.distanceKm)}`}
                 </ThemedText>
-                <ThemedText type="small">{item.address ?? 'No address listed'}</ThemedText>
+                <ThemedText type="small" style={styles.cardTextMuted}>
+                  {item.address ?? 'No address listed'}
+                </ThemedText>
                 {loggedIn !== false && (
                   <Pressable
                     onPress={() => handleSave(item)}
@@ -289,16 +293,16 @@ export default function NearbyScreen() {
                     accessibilityState={{ disabled: saved || savingId !== null }}
                     style={({ pressed }) => [
                       styles.saveButton,
-                      styles.signButton,
+                      styles.cardButton,
                       (pressed || (!saved && savingId !== null)) && styles.dimmed,
                     ]}>
-                    <ThemedText type="small" style={styles.signButtonText}>
+                    <ThemedText type="small" style={styles.cardButtonText}>
                       {saved ? 'Saved' : saving ? 'Saving…' : 'Save'}
                     </ThemedText>
                   </Pressable>
                 )}
                 {errorId === item.id && (
-                  <ThemedText type="small" style={styles.error}>
+                  <ThemedText type="small" style={styles.cardError}>
                     {FAILED}
                   </ThemedText>
                 )}
@@ -308,15 +312,15 @@ export default function NearbyScreen() {
                   accessibilityLabel={`Directions to ${item.name}`}
                   style={({ pressed }) => [
                     styles.saveButton,
-                    styles.signButton,
+                    styles.cardButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small" style={styles.signButtonText}>
+                  <ThemedText type="small" style={styles.cardButtonText}>
                     Directions
                   </ThemedText>
                 </Pressable>
                 {directionsErrorId === item.id && (
-                  <ThemedText type="small" style={styles.error}>
+                  <ThemedText type="small" style={styles.cardError}>
                     Couldn&apos;t open directions.
                   </ThemedText>
                 )}
@@ -425,9 +429,17 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.one,
-    borderLeftWidth: 4,
-    borderLeftColor: SignColors.servicesBlue,
+    // A blue service sign: blue face with a thin white border all the way around.
+    backgroundColor: SignColors.servicesBlue,
+    borderWidth: 2,
+    borderColor: SignColors.onSign,
   },
+  cardText: { color: SignColors.onSign },
+  cardTextMuted: { color: SignColors.onSignMuted },
+  // White buttons with blue text on the blue cards: Save, Directions.
+  cardButton: { backgroundColor: SignColors.onSign, borderColor: SignColors.onSign },
+  cardButtonText: { color: SignColors.servicesBlue },
+  cardError: { color: SignColors.alertOnSign },
   saveButton: {
     alignSelf: 'flex-start',
     marginTop: Spacing.two,

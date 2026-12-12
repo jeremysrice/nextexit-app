@@ -37,6 +37,12 @@ export const SignColors = {
   servicesBlue: '#0057A8',
   /** Text and icons on either sign color. */
   onSign: '#ffffff',
+  /** Secondary text on either sign color: white at 80% (about 5.2:1 on services blue). */
+  onSignMuted: 'rgba(255, 255, 255, 0.8)',
+  /** Error text on a services blue card (about 5.6:1). */
+  alertOnSign: '#FFE08A',
+  /** Delete/warning text and border on a white button (about 5.6:1 on white). */
+  danger: '#C62828',
 } as const;
 
 export const Fonts = Platform.select({

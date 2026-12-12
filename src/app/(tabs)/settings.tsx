@@ -58,23 +58,25 @@ export default function SettingsScreen() {
         <ThemedText type="subtitle">Settings</ThemedText>
 
         <ThemedView type="backgroundElement" style={styles.section}>
-          <ThemedText type="smallBold">Account</ThemedText>
+          <ThemedText type="smallBold" style={styles.cardText}>
+            Account
+          </ThemedText>
 
           {loggedIn === false && (
             <>
-              <ThemedText type="small" themeColor="textSecondary">
+              <ThemedText type="small" style={styles.cardTextMuted}>
                 You&apos;re not logged in.
               </ThemedText>
-              <ThemedView type="backgroundElement" style={styles.buttons}>
+              <ThemedView style={styles.buttons}>
                 <Pressable
                   onPress={() => router.push('/login')}
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.button,
-                    styles.signButton,
+                    styles.cardButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small" style={styles.signButtonText}>
+                  <ThemedText type="small" style={styles.cardButtonText}>
                     Log in
                   </ThemedText>
                 </Pressable>
@@ -83,10 +85,12 @@ export default function SettingsScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.button,
-                    { borderColor: theme.backgroundSelected },
+                    styles.cardButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small">Sign up</ThemedText>
+                  <ThemedText type="small" style={styles.cardButtonText}>
+                    Sign up
+                  </ThemedText>
                 </Pressable>
               </ThemedView>
             </>
@@ -101,15 +105,17 @@ export default function SettingsScreen() {
               style={({ pressed }) => [
                 styles.button,
                 styles.logOutButton,
-                { borderColor: theme.backgroundSelected },
+                styles.cardButton,
                 (pressed || loggingOut) && styles.dimmed,
               ]}>
-              <ThemedText type="small">Log out</ThemedText>
+              <ThemedText type="small" style={styles.cardButtonText}>
+                Log out
+              </ThemedText>
             </Pressable>
           )}
 
           {error && (
-            <ThemedText type="small" style={styles.error}>
+            <ThemedText type="small" style={styles.cardError}>
               {error}
             </ThemedText>
           )}
@@ -135,8 +141,12 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
     padding: Spacing.three,
     borderRadius: Spacing.three,
+    // A blue service sign: blue face with a thin white border all the way around.
+    backgroundColor: SignColors.servicesBlue,
+    borderWidth: 2,
+    borderColor: SignColors.onSign,
   },
-  buttons: { flexDirection: 'row', gap: Spacing.two },
+  buttons: { flexDirection: 'row', gap: Spacing.two, backgroundColor: 'transparent' },
   button: {
     borderWidth: 1,
     borderRadius: Spacing.two,
@@ -146,8 +156,10 @@ const styles = StyleSheet.create({
   },
   logOutButton: { alignSelf: 'flex-start' },
   dimmed: { opacity: 0.6 },
-  // Filled blue "services sign" button: Log in.
-  signButton: { backgroundColor: SignColors.servicesBlue, borderColor: SignColors.servicesBlue },
-  signButtonText: { color: SignColors.onSign },
-  error: { color: '#E5484D' },
+  cardText: { color: SignColors.onSign },
+  cardTextMuted: { color: SignColors.onSignMuted },
+  // White buttons with blue text on the blue Account box: Log in, Sign up, Log out.
+  cardButton: { backgroundColor: SignColors.onSign, borderColor: SignColors.onSign },
+  cardButtonText: { color: SignColors.servicesBlue },
+  cardError: { color: SignColors.alertOnSign },
 });
