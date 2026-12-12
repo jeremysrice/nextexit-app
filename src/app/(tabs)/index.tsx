@@ -4,6 +4,7 @@ import { FlatList, Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fetchNearbyPlaces, KIND_LABELS, NEXT_EXIT, type Place } from '@/api/nearbyPlaces';
+import { ExternalLink } from '@/components/external-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -188,6 +189,9 @@ export default function NearbyScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           Data © OpenStreetMap contributors
         </ThemedText>
+        <ExternalLink href="https://www.geoapify.com/">
+          <ThemedText type="linkPrimary">Powered by Geoapify</ThemedText>
+        </ExternalLink>
       </ThemedView>
     </SafeAreaView>
   );
@@ -232,7 +236,11 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.6 },
   error: { color: '#E5484D' },
   footer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     alignItems: 'center',
+    columnGap: Spacing.three,
     paddingTop: Spacing.two,
     paddingBottom: BottomTabInset + Spacing.two,
   },

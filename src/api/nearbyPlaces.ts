@@ -1,6 +1,8 @@
-// Loads real places near a point from OpenStreetMap data.
-// First choice: Overpass at overpass.private.coffee (keyless, allows browser calls).
-// Fallback: Photon at photon.komoot.io (keyless, allows browser calls).
+// Loads real places near a point.
+// First choice: this app's server (API_URL + /api/nearby), which looks places up with Geoapify.
+// Fallback: Overpass at overpass.private.coffee (keyless, allows browser calls).
+
+import { API_URL } from "@/constants/api";
 
 // The same type names the server uses for saved stops.
 export type PlaceKind =
@@ -19,8 +21,8 @@ export type Place = {
   address?: string;
   latitude: number;
   longitude: number;
-  /** Straight-line distance from the search point, in km. */
-  distanceKm: number;
+  /** Distance from the search point, in km, or null if the server didn't send one. */
+  distanceKm: number | null;
 };
 
 export const KIND_LABELS: Record<PlaceKind, string> = {
@@ -44,7 +46,6 @@ const TIMEOUT_MS = 10_000;
 const MAX_PLACES = 20;
 
 const OVERPASS_URL = "https://overpass.private.coffee/api/interpreter";
-const PHOTON_URL = "https://photon.komoot.io/reverse";
 
 // OSM tag (key=value) for each kind of place.
 const TAG_KINDS: Record<string, PlaceKind> = {
@@ -99,12 +100,17 @@ function distanceKm(lat: number, lon: number) {
 
 function nearestFirst(places: Place[]) {
   return [...places]
-    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
     .slice(0, MAX_PLACES);
 }
 
+/** A place with no name is called by its type, e.g. "Restroom", so it can still be saved. */
 function placeName(name: string | undefined, kind: PlaceKind) {
-  return name?.trim() || `Unnamed ${KIND_LABELS[kind].toLowerCase()}`;
+  return name?.trim() || KIND_LABELS[kind];
+}
+
+function isPlaceKind(value: unknown): value is PlaceKind {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(KIND_LABELS, value);
 }
 
 /** Joins the address parts OpenStreetMap has, e.g. "123 Main St, Richmond, VA 23227". */
@@ -118,6 +124,47 @@ function formatAddress(parts: {
   const street = [parts.housenumber, parts.street].filter(Boolean).join(" ");
   const stateZip = [parts.state, parts.postcode].filter(Boolean).join(" ");
   return [street, parts.city, stateZip].filter(Boolean).join(", ") || undefined;
+}
+
+type ServerPlace = {
+  name?: unknown;
+  type?: unknown;
+  address?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
+  distanceKm?: unknown;
+} | null;
+
+/** Places from this app's server, in the order it sends them. */
+async function fromServer(): Promise<Place[]> {
+  if (!API_URL) {
+    throw new Error("EXPO_PUBLIC_API_URL is not set.");
+  }
+  const { lat, lon } = NEXT_EXIT;
+  const response = await fetchWithTimeout(`${API_URL}/api/nearby?lat=${lat}&lon=${lon}`);
+  const json = await readJson(response);
+  if (!Array.isArray(json)) {
+    throw new Error("Unexpected server response.");
+  }
+
+  const places: Place[] = [];
+  json.forEach((item: ServerPlace, index) => {
+    const { name, type, address, latitude, longitude, distanceKm } = item ?? {};
+    if (!isPlaceKind(type) || typeof latitude !== "number" || typeof longitude !== "number") {
+      return;
+    }
+    places.push({
+      // The server sends no id, so make one that's unique within this list.
+      id: `server-${index}-${latitude},${longitude}`,
+      name: placeName(typeof name === "string" ? name : undefined, type),
+      kind: type,
+      address: typeof address === "string" && address ? address : undefined,
+      latitude,
+      longitude,
+      distanceKm: typeof distanceKm === "number" ? distanceKm : null,
+    });
+  });
+  return places;
 }
 
 type OverpassElement = {
@@ -182,64 +229,12 @@ out center;`;
   return nearestFirst(places);
 }
 
-type PhotonFeature = {
-  properties: {
-    osm_type?: string;
-    osm_id?: number;
-    osm_key?: string;
-    osm_value?: string;
-    name?: string;
-    housenumber?: string;
-    street?: string;
-    city?: string;
-    state?: string;
-    postcode?: string;
-  };
-  geometry: { coordinates: [number, number] };
-};
-
-async function fromPhoton(): Promise<Place[]> {
-  const params = new URLSearchParams({
-    lat: String(NEXT_EXIT.lat),
-    lon: String(NEXT_EXIT.lon),
-    radius: String(RADIUS_METERS / 1000), // Photon takes km
-    limit: "50",
-    // Comma-separated categories match if any one is present.
-    include: Object.keys(TAG_KINDS)
-      .map((tag) => `osm.${tag.replace("=", ".")}`)
-      .join(","),
-  });
-  const response = await fetchWithTimeout(`${PHOTON_URL}?${params}`);
-  const json = (await readJson(response)) as { features?: PhotonFeature[] };
-  if (!Array.isArray(json.features)) {
-    throw new Error("Unexpected Photon response.");
-  }
-
-  const places: Place[] = [];
-  for (const feature of json.features) {
-    const p = feature.properties;
-    const kind = TAG_KINDS[`${p.osm_key}=${p.osm_value}`];
-    if (!kind) continue;
-    const [pLon, pLat] = feature.geometry.coordinates;
-    places.push({
-      id: `osm-${p.osm_type}-${p.osm_id}`,
-      name: placeName(p.name, kind),
-      kind,
-      address: formatAddress(p),
-      latitude: pLat,
-      longitude: pLon,
-      distanceKm: distanceKm(pLat, pLon),
-    });
-  }
-  return nearestFirst(places);
-}
-
-/** Nearest places to NEXT_EXIT. Tries Overpass, then Photon. */
+/** Nearest places to NEXT_EXIT. Tries this app's server, then Overpass. */
 export async function fetchNearbyPlaces(): Promise<Place[]> {
   try {
+    return await fromServer();
+  } catch (serverError) {
+    console.warn("Server nearby lookup failed, trying Overpass", serverError);
     return await fromOverpass();
-  } catch (overpassError) {
-    console.warn("Overpass failed, trying Photon", overpassError);
-    return await fromPhoton();
   }
 }
