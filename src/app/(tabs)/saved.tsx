@@ -51,7 +51,7 @@ const DIRECTIONS_LINKS = [
   { label: 'Apple Maps', url: (ll: string) => `https://maps.apple.com/?daddr=${ll}` },
 ];
 
-type Status = 'loading' | 'loggedOut' | 'error' | 'ready';
+type Status = 'loading' | 'error' | 'ready';
 
 export default function SavedScreen() {
   const theme = useTheme();
@@ -79,7 +79,8 @@ export default function SavedScreen() {
         const token = await getToken();
         if (!active) return;
         if (!token) {
-          setStatus('loggedOut');
+          // No token: go straight to login, and come back to Saved afterwards.
+          router.replace('/login?from=saved');
           return;
         }
 
@@ -228,21 +229,7 @@ export default function SavedScreen() {
       edges={['top', 'left', 'right']}
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <HighwayBackground />
-      {status === 'loggedOut' ? (
-        <ThemedView style={styles.centered}>
-          <ThemedText style={styles.centerText}>Log in to see your saved stops.</ThemedText>
-          <Pressable
-            onPress={() => router.push('/login')}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: theme.text },
-              pressed && styles.dimmed,
-            ]}>
-            <ThemedText style={{ color: theme.background }}>Log in</ThemedText>
-          </Pressable>
-        </ThemedView>
-      ) : message ? (
+      {message ? (
         <ThemedView style={styles.centered}>
           <ThemedText style={styles.centerText} themeColor="textSecondary">
             {message}
@@ -542,12 +529,6 @@ const styles = StyleSheet.create({
   cardDeleteButton: { backgroundColor: SignColors.onSign, borderColor: SignColors.danger },
   cardDeleteText: { color: SignColors.danger },
   cardError: { color: SignColors.alertOnSign },
-  button: {
-    borderRadius: Spacing.three,
-    paddingVertical: 14,
-    paddingHorizontal: Spacing.five,
-    alignItems: 'center',
-  },
   deleteButton: {
     alignSelf: 'flex-start',
     marginTop: Spacing.two,

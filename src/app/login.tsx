@@ -38,7 +38,12 @@ function serverError(data: ServerBody): string | null {
 
 export default function LoginScreen() {
   const theme = useTheme();
-  const { created, reset } = useLocalSearchParams<{ created?: string; reset?: string }>();
+  const { created, reset, from } = useLocalSearchParams<{
+    created?: string;
+    reset?: string;
+    from?: string;
+  }>();
+  const fromSaved = from === 'saved';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -69,7 +74,7 @@ export default function LoginScreen() {
 
       if (response.status === 200 && typeof data?.token === 'string') {
         await setToken(data.token);
-        router.replace('/');
+        router.replace(fromSaved ? '/saved' : '/');
         return;
       }
       if (response.status === 401) {
@@ -106,9 +111,14 @@ export default function LoginScreen() {
         <ThemedView style={styles.topBar}>
           <Pressable
             onPress={() => router.replace('/')}
-            accessibilityRole="link"
-            style={({ pressed }) => pressed && styles.dimmed}>
-            <ThemedText type="linkPrimary">← Back to Nearby</ThemedText>
+            accessibilityRole="button"
+            accessibilityLabel="Back to Nearby"
+            style={({ pressed }) => [
+              styles.backButton,
+              { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+              pressed && styles.dimmed,
+            ]}>
+            <ThemedText style={styles.backText}>← Back to Nearby</ThemedText>
           </Pressable>
         </ThemedView>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -123,6 +133,11 @@ export default function LoginScreen() {
             {reset === '1' && (
               <ThemedText type="small" style={styles.success}>
                 Password updated. Please log in.
+              </ThemedText>
+            )}
+            {fromSaved && (
+              <ThemedText type="small" style={styles.success}>
+                Log in to see your saved stops.
               </ThemedText>
             )}
 
@@ -198,7 +213,9 @@ export default function LoginScreen() {
             <Link href="/forgot-password">
               <ThemedText type="linkPrimary">Forgot password?</ThemedText>
             </Link>
-            <Link href="/signup" replace>
+            <Link
+              href={fromSaved ? { pathname: '/signup', params: { from: 'saved' } } : '/signup'}
+              replace>
               <ThemedText type="linkPrimary">Don&apos;t have an account? Sign up</ThemedText>
             </Link>
           </ThemedView>
@@ -217,6 +234,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
   },
+  // Big, easy-to-tap target so a driver can leave the login screen fast.
+  backButton: {
+    minHeight: 56,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backText: { fontSize: 18, fontWeight: '600' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',

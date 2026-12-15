@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -38,6 +38,7 @@ function serverError(data: ServerBody): string | null {
 
 export default function SignupScreen() {
   const theme = useTheme();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -76,7 +77,10 @@ export default function SignupScreen() {
       });
 
       if (response.status === 201) {
-        router.replace({ pathname: '/login', params: { created: '1' } });
+        router.replace({
+          pathname: '/login',
+          params: from === 'saved' ? { created: '1', from: 'saved' } : { created: '1' },
+        });
         return;
       }
       if (response.status === 409) {
