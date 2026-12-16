@@ -409,8 +409,11 @@ export default function NearbyScreen() {
           </Pressable>
         )}
       </ThemedView>
-      {status === 'ready' && (
-        <ThemedText type="smallBold" style={styles.modeLine}>
+      {/* Hidden while "Nothing ahead within N mi" and its two buttons are showing. */}
+      {status === 'ready' && !canShowBehind && (
+        <ThemedText
+          type="smallBold"
+          style={[styles.modeLine, showingBehind && styles.modeLineBehind]}>
           {showingBehind ? 'Showing stops behind you' : 'Showing stops near you'}
         </ThemedText>
       )}
@@ -700,7 +703,7 @@ const styles = StyleSheet.create({
   },
   // Left-aligned under the mode line, instead of stretching across the header.
   backAheadButton: { alignSelf: 'flex-start', marginTop: Spacing.one },
-  // Yellow highlight, dark text: stands out on the light background (and in dark mode).
+  // Ahead mode: yellow highlight, dark text. Stands out on the light background (and in dark mode).
   modeLine: {
     alignSelf: 'flex-start',
     color: MODE_TEXT,
@@ -710,6 +713,8 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.one,
     overflow: 'hidden',
   },
+  // Behind mode: red highlight, white bold text (about 5.6:1 contrast).
+  modeLineBehind: { color: SignColors.onSign, backgroundColor: SignColors.danger },
   loginPrompt: {
     flexDirection: 'row',
     alignItems: 'center',
