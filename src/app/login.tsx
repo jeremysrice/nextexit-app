@@ -16,12 +16,17 @@ import { ThemedView } from '@/components/themed-view';
 import { API_URL } from '@/constants/api';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { setToken } from '@/lib/api';
+import { setFirstName, setToken } from '@/lib/api';
 
 const CANT_REACH = "Can't reach the server. Check your connection or try again in a minute.";
 const WAKING_UP = 'Waking up the server… this can take up to a minute.';
 
-type ServerBody = { token?: unknown; error?: unknown; message?: unknown } | null;
+type ServerBody = {
+  token?: unknown;
+  user?: { name?: unknown } | null;
+  error?: unknown;
+  message?: unknown;
+} | null;
 
 async function readJson(response: Response): Promise<ServerBody> {
   try {
@@ -74,6 +79,9 @@ export default function LoginScreen() {
 
       if (response.status === 200 && typeof data?.token === 'string') {
         await setToken(data.token);
+        // First name for the top bar: the first word of user.name from the login response.
+        const name = data?.user?.name;
+        await setFirstName(typeof name === 'string' ? (name.trim().split(/\s+/)[0] ?? '') : '');
         router.replace(fromSaved ? '/saved' : '/');
         return;
       }
