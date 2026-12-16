@@ -4,7 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, FlatList, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { fetchNearbyPlaces, KIND_LABELS, type Place, type SearchPoint } from '@/api/nearbyPlaces';
+import {
+  aheadOnly,
+  fetchNearbyPlaces,
+  getDistanceMiles,
+  KIND_LABELS,
+  travelDirection,
+  type Place,
+  type SearchPoint,
+} from '@/api/nearbyPlaces';
 import { ExternalLink } from '@/components/external-link';
 import { HighwayBackground } from '@/components/highway-background';
 import { ThemedText } from '@/components/themed-text';
@@ -83,10 +91,16 @@ export default function NearbyScreen() {
   const [directionsErrorId, setDirectionsErrorId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  // Set (to the Distance setting) when a direction is known and every stop found is behind you.
+  const [nothingAheadMiles, setNothingAheadMiles] = useState<number | null>(null);
   // Each load gets a number; results from an older load (or after leaving the screen) are ignored.
   const loadId = useRef(0);
   // The location the current list was (or is being) loaded for, so Try again can reuse it.
   const lastPoint = useRef<SearchPoint | null>(null);
+  // Ahead-only filter, kept in memory only (never saved or sent anywhere):
+  // the previous GPS fix, and the direction of travel worked out for the current fix (null = none yet).
+  const previousFix = useRef<SearchPoint | null>(null);
+  const travelHeading = useRef<number | null>(null);
 
   // Load places near a location. Server first, then Overpass (inside fetchNearbyPlaces).
   // keepList (Refresh): on failure, keep the current list and show the error above it.
@@ -94,7 +108,16 @@ export default function NearbyScreen() {
     try {
       const result = await fetchNearbyPlaces(point);
       if (id !== loadId.current) return;
-      setPlaces(result);
+      // With a direction of travel, hide stops behind you; without one, show every stop.
+      const heading = travelHeading.current;
+      const shown = heading === null ? result : aheadOnly(result, point, heading);
+      let nothingAhead: number | null = null;
+      if (result.length > 0 && shown.length === 0) {
+        nothingAhead = await getDistanceMiles();
+        if (id !== loadId.current) return;
+      }
+      setPlaces(shown);
+      setNothingAheadMiles(nothingAhead);
       setStatus('ready');
     } catch {
       if (id === loadId.current) {
@@ -129,6 +152,10 @@ export default function NearbyScreen() {
           setStatus('noLocation');
           return;
         }
+        // New GPS fix: compare it to the previous one for a direction of travel, then remember it.
+        const previous = previousFix.current;
+        travelHeading.current = previous ? travelDirection(previous, point) : null;
+        previousFix.current = point;
         await loadPlaces(point, id, keepList);
       } finally {
         if (keepList) setRefreshing(false);
@@ -305,7 +332,12 @@ export default function NearbyScreen() {
   if (status === 'loading') message = 'Loading...';
   else if (status === 'noLocation') message = NO_LOCATION;
   else if (status === 'error') message = FAILED;
-  else if (places.length === 0) message = 'No stops found nearby.';
+  else if (places.length === 0) {
+    message =
+      nothingAheadMiles !== null
+        ? `Nothing ahead within ${nothingAheadMiles} mi`
+        : 'No stops found nearby.';
+  }
 
   // Try again: ask for location again if there was none; otherwise reuse the same location.
   const tryAgain =

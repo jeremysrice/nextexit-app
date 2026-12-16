@@ -45,6 +45,10 @@ export type SearchPoint = { lat: number; lon: number };
 const TIMEOUT_MS = 10_000;
 const MAX_PLACES = 20;
 const METERS_PER_MILE = 1609.344;
+// Ahead-only filter: how far you must move between two fixes before a direction counts.
+const MIN_TRAVEL_KM = (0.1 * METERS_PER_MILE) / 1000;
+// A stop closer than this (about 30 ft) is treated as "here", so it always stays in the list.
+const HERE_KM = 0.01;
 
 const OVERPASS_URL = "https://overpass.private.coffee/api/interpreter";
 
@@ -141,6 +145,44 @@ function nearestFirst(places: Place[]) {
   return [...places]
     .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
     .slice(0, MAX_PLACES);
+}
+
+/** Compass direction in degrees (0 = north, 90 = east) from one spot to another. */
+function bearingDegrees(from: SearchPoint, to: SearchPoint) {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const lat1 = toRad(from.lat);
+  const lat2 = toRad(to.lat);
+  const dLon = toRad(to.lon - from.lon);
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/** The smaller angle between two compass directions, 0 to 180 degrees. */
+function angleBetween(a: number, b: number) {
+  const diff = Math.abs(a - b) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
+/**
+ * Direction of travel from the previous GPS fix to the current one,
+ * or null if you've moved less than 0.1 mile (no direction yet).
+ */
+export function travelDirection(previous: SearchPoint, current: SearchPoint): number | null {
+  if (distanceKm(previous, current.lat, current.lon) < MIN_TRAVEL_KM) return null;
+  return bearingDegrees(previous, current);
+}
+
+/**
+ * Hides stops behind you: more than 90 degrees off your direction of travel,
+ * measured from where you are now. Stops ahead and off to the side stay, in the same order.
+ */
+export function aheadOnly(places: Place[], current: SearchPoint, direction: number): Place[] {
+  return places.filter((place) => {
+    if (distanceKm(current, place.latitude, place.longitude) < HERE_KM) return true;
+    const toPlace = bearingDegrees(current, { lat: place.latitude, lon: place.longitude });
+    return angleBetween(direction, toPlace) <= 90;
+  });
 }
 
 /** A place with no name is called by its type, e.g. "Restroom", so it can still be saved. */
