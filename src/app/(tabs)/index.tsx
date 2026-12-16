@@ -108,8 +108,10 @@ export default function NearbyScreen() {
   const [allPlaces, setAllPlaces] = useState<Place[] | null>(null);
   // The ahead-only list for this spot, so "Back to stops ahead" needs no new GPS fix.
   const [aheadPlaces, setAheadPlaces] = useState<Place[]>([]);
-  // True after "Show stops behind me" is tapped; the next new list goes back to ahead-only.
+  // Behind mode: on after "Show stops behind me", and stays on through every refresh
+  // until "Back to stops ahead". The ref lets loads read the current mode.
   const [showingBehind, setShowingBehind] = useState(false);
+  const behindMode = useRef(false);
   // Each load gets a number; results from an older load (or after leaving the screen) are ignored.
   const loadId = useRef(0);
   // The location the current list was (or is being) loaded for, so Try again can reuse it.
@@ -122,9 +124,9 @@ export default function NearbyScreen() {
 
   // Load places near a location. Server first, then Overpass (inside fetchNearbyPlaces).
   // keepList (Refresh): on failure, keep the current list and show the error above it.
-  // showBehind (back from Settings with "Show stops behind me" on): show the full list, behind-you stops included.
+  // In behind mode, show the full list (stops behind you included); otherwise ahead-only.
   const loadPlaces = useCallback(
-    async (point: SearchPoint, id: number, keepList = false, showBehind = false) => {
+    async (point: SearchPoint, id: number, keepList = false) => {
       try {
         const result = await fetchNearbyPlaces(point);
         if (id !== loadId.current) return;
@@ -136,6 +138,7 @@ export default function NearbyScreen() {
           nothingAhead = await getDistanceMiles();
           if (id !== loadId.current) return;
         }
+        const showBehind = behindMode.current;
         setPlaces(showBehind ? result : ahead);
         setAheadPlaces(ahead);
         setNothingAheadMiles(nothingAhead);
@@ -155,7 +158,7 @@ export default function NearbyScreen() {
   // Ask for the user's location, then load places near it. No location means no stops.
   // keepList (Refresh): leave the current list on screen and show any error above it.
   const loadFromLocation = useCallback(
-    async (keepList: boolean, showBehind = false) => {
+    async (keepList: boolean) => {
       const id = ++loadId.current;
       if (keepList) {
         setRefreshing(true);
@@ -183,7 +186,7 @@ export default function NearbyScreen() {
         const direction = previous ? travelDirection(previous, point) : null;
         if (direction !== null) travelHeading.current = direction;
         if (!previous || direction !== null) previousFix.current = point;
-        await loadPlaces(point, id, keepList, showBehind);
+        await loadPlaces(point, id, keepList);
       } finally {
         if (keepList) setRefreshing(false);
       }
@@ -217,9 +220,9 @@ export default function NearbyScreen() {
   }, [load]);
 
   // The latest screen state, read by the auto-refresh timer so the timer doesn't restart on every change.
-  const autoRefreshState = useRef({ status, refreshing, savingId, directionsFor, showingBehind });
+  const autoRefreshState = useRef({ status, refreshing, savingId, directionsFor });
   useEffect(() => {
-    autoRefreshState.current = { status, refreshing, savingId, directionsFor, showingBehind };
+    autoRefreshState.current = { status, refreshing, savingId, directionsFor };
   });
 
   // Each time Nearby comes back into view (for example, after saving a new Distance in Settings),
@@ -232,11 +235,10 @@ export default function NearbyScreen() {
         return;
       }
       // A ready list stays on screen while it refreshes; otherwise start over (asks for location again).
-      // If "Show stops behind me" was on, keep showing stops behind you (with the saved distance).
-      const s = autoRefreshState.current;
-      if (s.status === 'ready') loadFromLocation(true, s.showingBehind);
+      // Behind mode, if on, stays on (loadPlaces reads it).
+      if (autoRefreshState.current.status === 'ready') refresh();
       else load();
-    }, [load, loadFromLocation]),
+    }, [load, refresh]),
   );
 
   // Auto-refresh every AUTO_REFRESH_MS, but only while Nearby is focused and the app or tab is visible.
@@ -360,12 +362,14 @@ export default function NearbyScreen() {
   // "Show stops behind me": swap in the full list that came back for this spot, in the same closest-first order.
   function showBehind() {
     if (!allPlaces) return;
+    behindMode.current = true;
     setPlaces(allPlaces);
     setShowingBehind(true);
   }
 
-  // "Back to stops ahead": the ahead-only list for the same spot, no new GPS fix.
+  // "Back to stops ahead": the only way out of behind mode. Ahead-only list for the same spot, no new GPS fix.
   function showAhead() {
+    behindMode.current = false;
     setPlaces(aheadPlaces);
     setShowingBehind(false);
   }
