@@ -31,6 +31,9 @@ const KM_PER_MILE = 1.609344;
 // Mode line under "Nearby": a yellow highlight with dark text (about 15:1 contrast).
 const MODE_HIGHLIGHT = '#FFE08A';
 const MODE_TEXT = '#11181C';
+// "Nothing ahead" buttons: construction-zone orange with black bold text (about 8.6:1 contrast).
+const ZONE_ORANGE = '#F28C28';
+const ZONE_TEXT = '#000000';
 // Refresh: ask for a brand-new fix. On web, expo-location passes options straight to the browser,
 // whose default there is maximumAge: Infinity (any cached position). 0 = no cached position.
 // (expo-location's types don't list maximumAge, and iOS/Android already get a new fix each call.)
@@ -483,10 +486,10 @@ export default function NearbyScreen() {
                   style={({ pressed }) => [
                     styles.refreshButton,
                     styles.behindButton,
-                    styles.signButton,
+                    styles.zoneButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small" style={styles.signButtonText}>
+                  <ThemedText type="smallBold" style={styles.zoneButtonText}>
                     Show stops behind me
                   </ThemedText>
                 </Pressable>
@@ -500,10 +503,10 @@ export default function NearbyScreen() {
                   style={({ pressed }) => [
                     styles.refreshButton,
                     styles.behindButton,
-                    styles.signButton,
+                    styles.zoneButton,
                     pressed && styles.dimmed,
                   ]}>
-                  <ThemedText type="small" style={styles.signButtonText}>
+                  <ThemedText type="smallBold" style={styles.zoneButtonText}>
                     Increase distance interval
                   </ThemedText>
                 </Pressable>
@@ -796,6 +799,9 @@ const styles = StyleSheet.create({
   // Filled blue "services sign" buttons: Save, Directions, Try again and the map buttons.
   signButton: { backgroundColor: SignColors.servicesBlue, borderColor: SignColors.servicesBlue },
   signButtonText: { color: SignColors.onSign },
+  // Construction-zone orange: the two "Nothing ahead" buttons only.
+  zoneButton: { backgroundColor: ZONE_ORANGE, borderColor: ZONE_ORANGE },
+  zoneButtonText: { color: ZONE_TEXT },
   error: { color: '#E5484D' },
   footer: {
     flexDirection: 'row',
