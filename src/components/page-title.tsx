@@ -42,10 +42,10 @@ export function PageTitle({ children }: { children: string }) {
         <View style={styles.userTag} accessibilityLabel={`Logged in as ${firstName}`}>
           <SymbolView
             name={{ ios: 'person', android: 'person', web: 'person' }}
-            size={16}
+            size={20}
             tintColor={theme.text}
           />
-          <ThemedText type="small" style={styles.userName} numberOfLines={1}>
+          <ThemedText type="default" style={styles.userName} numberOfLines={1}>
             {firstName}
           </ThemedText>
         </View>
