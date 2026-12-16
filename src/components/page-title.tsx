@@ -31,8 +31,11 @@ function useFirstName(): string | null {
   return firstName;
 }
 
-/** A page title, followed by a person icon and the first name when logged in (nothing when logged out). */
-export function PageTitle({ children }: { children: string }) {
+/**
+ * A page title, followed by a person icon and the first name when logged in (nothing when logged out).
+ * large: a bigger name (20) and icon (24 px), used on Saved and Settings.
+ */
+export function PageTitle({ children, large = false }: { children: string; large?: boolean }) {
   const theme = useTheme();
   const firstName = useFirstName();
   return (
@@ -42,10 +45,13 @@ export function PageTitle({ children }: { children: string }) {
         <View style={styles.userTag} accessibilityLabel={`Logged in as ${firstName}`}>
           <SymbolView
             name={{ ios: 'person', android: 'person', web: 'person' }}
-            size={20}
+            size={large ? 24 : 20}
             tintColor={theme.text}
           />
-          <ThemedText type="default" style={styles.userName} numberOfLines={1}>
+          <ThemedText
+            type="default"
+            style={[styles.userName, large && styles.userNameLarge]}
+            numberOfLines={1}>
             {firstName}
           </ThemedText>
         </View>
@@ -58,4 +64,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1 },
   userTag: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flexShrink: 1 },
   userName: { flexShrink: 1 },
+  // Bigger name for Saved and Settings; line height raised to match so it isn't clipped.
+  userNameLarge: { fontSize: 20, lineHeight: 28 },
 });

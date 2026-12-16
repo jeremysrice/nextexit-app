@@ -244,7 +244,7 @@ export default function SavedScreen() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <ThemedView style={styles.header}>
-              <PageTitle>Saved</PageTitle>
+              <PageTitle large>Saved</PageTitle>
               {deleteError && (
                 <ThemedText type="small" style={styles.error}>
                   {deleteError}

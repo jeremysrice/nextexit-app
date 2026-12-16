@@ -95,7 +95,7 @@ export default function SettingsScreen() {
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <HighwayBackground />
       <ThemedView style={styles.content}>
-        <PageTitle>Settings</PageTitle>
+        <PageTitle large>Settings</PageTitle>
 
         <ThemedView type="backgroundElement" style={styles.section}>
           {/* Road-sign trim: a thin white line just inside the blue edge. */}
