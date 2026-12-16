@@ -117,35 +117,39 @@ export default function NearbyScreen() {
 
   // Load places near a location. Server first, then Overpass (inside fetchNearbyPlaces).
   // keepList (Refresh): on failure, keep the current list and show the error above it.
-  const loadPlaces = useCallback(async (point: SearchPoint, id: number, keepList = false) => {
-    try {
-      const result = await fetchNearbyPlaces(point);
-      if (id !== loadId.current) return;
-      // With a direction of travel, hide stops behind you; without one, show every stop.
-      const heading = travelHeading.current;
-      const shown = heading === null ? result : aheadOnly(result, point, heading);
-      let nothingAhead: number | null = null;
-      if (result.length > 0 && shown.length === 0) {
-        nothingAhead = await getDistanceMiles();
+  // showBehind (back from Settings with "Show stops behind me" on): show the full list, behind-you stops included.
+  const loadPlaces = useCallback(
+    async (point: SearchPoint, id: number, keepList = false, showBehind = false) => {
+      try {
+        const result = await fetchNearbyPlaces(point);
         if (id !== loadId.current) return;
+        // With a direction of travel, hide stops behind you; without one, show every stop.
+        const heading = travelHeading.current;
+        const shown = heading === null || showBehind ? result : aheadOnly(result, point, heading);
+        let nothingAhead: number | null = null;
+        if (result.length > 0 && shown.length === 0) {
+          nothingAhead = await getDistanceMiles();
+          if (id !== loadId.current) return;
+        }
+        setPlaces(shown);
+        setNothingAheadMiles(nothingAhead);
+        setAllPlaces(nothingAhead !== null ? result : null);
+        setShowingBehind(showBehind);
+        setStatus('ready');
+      } catch {
+        if (id === loadId.current) {
+          if (keepList) setRefreshError(FAILED);
+          else setStatus('error');
+        }
       }
-      setPlaces(shown);
-      setNothingAheadMiles(nothingAhead);
-      setAllPlaces(nothingAhead !== null ? result : null);
-      setShowingBehind(false);
-      setStatus('ready');
-    } catch {
-      if (id === loadId.current) {
-        if (keepList) setRefreshError(FAILED);
-        else setStatus('error');
-      }
-    }
-  }, []);
+    },
+    [],
+  );
 
   // Ask for the user's location, then load places near it. No location means no stops.
   // keepList (Refresh): leave the current list on screen and show any error above it.
   const loadFromLocation = useCallback(
-    async (keepList: boolean) => {
+    async (keepList: boolean, showBehind = false) => {
       const id = ++loadId.current;
       if (keepList) {
         setRefreshing(true);
@@ -173,7 +177,7 @@ export default function NearbyScreen() {
         const direction = previous ? travelDirection(previous, point) : null;
         if (direction !== null) travelHeading.current = direction;
         if (!previous || direction !== null) previousFix.current = point;
-        await loadPlaces(point, id, keepList);
+        await loadPlaces(point, id, keepList, showBehind);
       } finally {
         if (keepList) setRefreshing(false);
       }
@@ -207,9 +211,9 @@ export default function NearbyScreen() {
   }, [load]);
 
   // The latest screen state, read by the auto-refresh timer so the timer doesn't restart on every change.
-  const autoRefreshState = useRef({ status, refreshing, savingId, directionsFor });
+  const autoRefreshState = useRef({ status, refreshing, savingId, directionsFor, showingBehind });
   useEffect(() => {
-    autoRefreshState.current = { status, refreshing, savingId, directionsFor };
+    autoRefreshState.current = { status, refreshing, savingId, directionsFor, showingBehind };
   });
 
   // Each time Nearby comes back into view (for example, after saving a new Distance in Settings),
@@ -222,9 +226,11 @@ export default function NearbyScreen() {
         return;
       }
       // A ready list stays on screen while it refreshes; otherwise start over (asks for location again).
-      if (autoRefreshState.current.status === 'ready') refresh();
+      // If "Show stops behind me" was on, keep showing stops behind you (with the saved distance).
+      const s = autoRefreshState.current;
+      if (s.status === 'ready') loadFromLocation(true, s.showingBehind);
       else load();
-    }, [load, refresh]),
+    }, [load, loadFromLocation]),
   );
 
   // Auto-refresh every AUTO_REFRESH_MS, but only while Nearby is focused and the app or tab is visible.
