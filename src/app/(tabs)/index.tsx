@@ -439,19 +439,38 @@ export default function NearbyScreen() {
               {message}
             </ThemedText>
             {canShowBehind && (
-              <Pressable
-                onPress={showBehind}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.refreshButton,
-                  styles.behindButton,
-                  styles.signButton,
-                  pressed && styles.dimmed,
-                ]}>
-                <ThemedText type="small" style={styles.signButtonText}>
-                  Show stops behind me
+              <>
+                <Pressable
+                  onPress={showBehind}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.refreshButton,
+                    styles.behindButton,
+                    styles.signButton,
+                    pressed && styles.dimmed,
+                  ]}>
+                  <ThemedText type="small" style={styles.signButtonText}>
+                    Show stops behind me
+                  </ThemedText>
+                </Pressable>
+                <ThemedText type="small" style={styles.centerText} themeColor="textSecondary">
+                  or
                 </ThemedText>
-              </Pressable>
+                {/* Opens Settings, where the Distance slider is (same as the More button). */}
+                <Pressable
+                  onPress={() => router.navigate('/settings')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.refreshButton,
+                    styles.behindButton,
+                    styles.signButton,
+                    pressed && styles.dimmed,
+                  ]}>
+                  <ThemedText type="small" style={styles.signButtonText}>
+                    Increase distance interval
+                  </ThemedText>
+                </Pressable>
+              </>
             )}
             {tryAgain && (
               <Pressable
