@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HighwayBackground } from '@/components/highway-background';
+import { PageTitle } from '@/components/page-title';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
@@ -243,7 +244,7 @@ export default function SavedScreen() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <ThemedView style={styles.header}>
-              <ThemedText type="subtitle">Saved</ThemedText>
+              <PageTitle>Saved</PageTitle>
               {deleteError && (
                 <ThemedText type="small" style={styles.error}>
                   {deleteError}

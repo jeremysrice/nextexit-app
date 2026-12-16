@@ -12,6 +12,7 @@ import {
   setDistanceMiles,
 } from '@/api/nearbyPlaces';
 import { HighwayBackground } from '@/components/highway-background';
+import { PageTitle } from '@/components/page-title';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
@@ -94,7 +95,7 @@ export default function SettingsScreen() {
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <HighwayBackground />
       <ThemedView style={styles.content}>
-        <ThemedText type="subtitle">Settings</ThemedText>
+        <PageTitle>Settings</PageTitle>
 
         <ThemedView type="backgroundElement" style={styles.section}>
           {/* Road-sign trim: a thin white line just inside the blue edge. */}

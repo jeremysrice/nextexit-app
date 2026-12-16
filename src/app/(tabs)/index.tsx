@@ -15,6 +15,7 @@ import {
 } from '@/api/nearbyPlaces';
 import { ExternalLink } from '@/components/external-link';
 import { HighwayBackground } from '@/components/highway-background';
+import { PageTitle } from '@/components/page-title';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
@@ -395,7 +396,7 @@ export default function NearbyScreen() {
   const header = (
     <ThemedView style={styles.header}>
       <ThemedView style={styles.titleRow}>
-        <ThemedText type="subtitle">Nearby</ThemedText>
+        <PageTitle>Nearby</PageTitle>
         {status === 'ready' && (
           <Pressable
             onPress={refresh}
