@@ -27,6 +27,9 @@ const LOCATION_TIMEOUT_MS = 10_000;
 // How often Nearby refreshes itself while it's on screen.
 const AUTO_REFRESH_MS = 2 * 60 * 1000;
 const KM_PER_MILE = 1.609344;
+// Mode line under "Nearby": a yellow highlight with dark text (about 15:1 contrast).
+const MODE_HIGHLIGHT = '#FFE08A';
+const MODE_TEXT = '#11181C';
 // Refresh: ask for a brand-new fix. On web, expo-location passes options straight to the browser,
 // whose default there is maximumAge: Infinity (any cached position). 0 = no cached position.
 // (expo-location's types don't list maximumAge, and iOS/Android already get a new fix each call.)
@@ -101,8 +104,10 @@ export default function NearbyScreen() {
   const [refreshError, setRefreshError] = useState<string | null>(null);
   // Set (to the Distance setting) when a direction is known and every stop found is behind you.
   const [nothingAheadMiles, setNothingAheadMiles] = useState<number | null>(null);
-  // The full list for this spot (stops behind you included), kept only when every stop was behind you.
+  // The full list for this spot (stops behind you included).
   const [allPlaces, setAllPlaces] = useState<Place[] | null>(null);
+  // The ahead-only list for this spot, so "Back to stops ahead" needs no new GPS fix.
+  const [aheadPlaces, setAheadPlaces] = useState<Place[]>([]);
   // True after "Show stops behind me" is tapped; the next new list goes back to ahead-only.
   const [showingBehind, setShowingBehind] = useState(false);
   // Each load gets a number; results from an older load (or after leaving the screen) are ignored.
@@ -125,15 +130,16 @@ export default function NearbyScreen() {
         if (id !== loadId.current) return;
         // With a direction of travel, hide stops behind you; without one, show every stop.
         const heading = travelHeading.current;
-        const shown = heading === null || showBehind ? result : aheadOnly(result, point, heading);
+        const ahead = heading === null ? result : aheadOnly(result, point, heading);
         let nothingAhead: number | null = null;
-        if (result.length > 0 && shown.length === 0) {
+        if (result.length > 0 && ahead.length === 0) {
           nothingAhead = await getDistanceMiles();
           if (id !== loadId.current) return;
         }
-        setPlaces(shown);
+        setPlaces(showBehind ? result : ahead);
+        setAheadPlaces(ahead);
         setNothingAheadMiles(nothingAhead);
-        setAllPlaces(nothingAhead !== null ? result : null);
+        setAllPlaces(result);
         setShowingBehind(showBehind);
         setStatus('ready');
       } catch {
@@ -358,6 +364,12 @@ export default function NearbyScreen() {
     setShowingBehind(true);
   }
 
+  // "Back to stops ahead": the ahead-only list for the same spot, no new GPS fix.
+  function showAhead() {
+    setPlaces(aheadPlaces);
+    setShowingBehind(false);
+  }
+
   let message: string | null = null;
   if (status === 'loading') message = 'Loading...';
   else if (status === 'noLocation') message = NO_LOCATION;
@@ -398,14 +410,25 @@ export default function NearbyScreen() {
         )}
       </ThemedView>
       {status === 'ready' && (
-        <ThemedText type="small" themeColor="textSecondary">
-          Showing stops near you
+        <ThemedText type="smallBold" style={styles.modeLine}>
+          {showingBehind ? 'Showing stops behind you' : 'Showing stops near you'}
         </ThemedText>
       )}
       {status === 'ready' && showingBehind && (
-        <ThemedText type="small" themeColor="textSecondary">
-          Showing stops behind you.
-        </ThemedText>
+        <Pressable
+          onPress={showAhead}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.refreshButton,
+            styles.behindButton,
+            styles.backAheadButton,
+            styles.signButton,
+            pressed && styles.dimmed,
+          ]}>
+          <ThemedText type="small" style={styles.signButtonText}>
+            Back to stops ahead
+          </ThemedText>
+        </Pressable>
       )}
       {loggedIn === false && (
         <ThemedView type="backgroundElement" style={styles.loginPrompt}>
@@ -674,6 +697,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  // Left-aligned under the mode line, instead of stretching across the header.
+  backAheadButton: { alignSelf: 'flex-start', marginTop: Spacing.one },
+  // Yellow highlight, dark text: stands out on the light background (and in dark mode).
+  modeLine: {
+    alignSelf: 'flex-start',
+    color: MODE_TEXT,
+    backgroundColor: MODE_HIGHLIGHT,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 2,
+    borderRadius: Spacing.one,
+    overflow: 'hidden',
   },
   loginPrompt: {
     flexDirection: 'row',
