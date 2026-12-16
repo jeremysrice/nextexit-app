@@ -93,6 +93,10 @@ export default function NearbyScreen() {
   const [refreshError, setRefreshError] = useState<string | null>(null);
   // Set (to the Distance setting) when a direction is known and every stop found is behind you.
   const [nothingAheadMiles, setNothingAheadMiles] = useState<number | null>(null);
+  // The full list for this spot (stops behind you included), kept only when every stop was behind you.
+  const [allPlaces, setAllPlaces] = useState<Place[] | null>(null);
+  // True after "Show stops behind me" is tapped; the next new list goes back to ahead-only.
+  const [showingBehind, setShowingBehind] = useState(false);
   // Each load gets a number; results from an older load (or after leaving the screen) are ignored.
   const loadId = useRef(0);
   // The location the current list was (or is being) loaded for, so Try again can reuse it.
@@ -118,6 +122,8 @@ export default function NearbyScreen() {
       }
       setPlaces(shown);
       setNothingAheadMiles(nothingAhead);
+      setAllPlaces(nothingAhead !== null ? result : null);
+      setShowingBehind(false);
       setStatus('ready');
     } catch {
       if (id === loadId.current) {
@@ -328,6 +334,13 @@ export default function NearbyScreen() {
     }
   }
 
+  // "Show stops behind me": swap in the full list that came back for this spot, in the same closest-first order.
+  function showBehind() {
+    if (!allPlaces) return;
+    setPlaces(allPlaces);
+    setShowingBehind(true);
+  }
+
   let message: string | null = null;
   if (status === 'loading') message = 'Loading...';
   else if (status === 'noLocation') message = NO_LOCATION;
@@ -338,6 +351,9 @@ export default function NearbyScreen() {
         ? `Nothing ahead within ${nothingAheadMiles} mi`
         : 'No stops found nearby.';
   }
+  // Only alongside "Nothing ahead within N mi".
+  const canShowBehind =
+    status === 'ready' && places.length === 0 && nothingAheadMiles !== null && allPlaces !== null;
 
   // Try again: ask for location again if there was none; otherwise reuse the same location.
   const tryAgain =
@@ -367,6 +383,11 @@ export default function NearbyScreen() {
       {status === 'ready' && (
         <ThemedText type="small" themeColor="textSecondary">
           Showing stops near you
+        </ThemedText>
+      )}
+      {status === 'ready' && showingBehind && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Showing stops behind you.
         </ThemedText>
       )}
       {loggedIn === false && (
@@ -406,6 +427,21 @@ export default function NearbyScreen() {
             <ThemedText style={styles.centerText} themeColor="textSecondary">
               {message}
             </ThemedText>
+            {canShowBehind && (
+              <Pressable
+                onPress={showBehind}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.refreshButton,
+                  styles.behindButton,
+                  styles.signButton,
+                  pressed && styles.dimmed,
+                ]}>
+                <ThemedText type="small" style={styles.signButtonText}>
+                  Show stops behind me
+                </ThemedText>
+              </Pressable>
+            )}
             {tryAgain && (
               <Pressable
                 onPress={tryAgain}
@@ -595,6 +631,13 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
+  },
+  // Same look as Refresh, sized for an easy tap in a car (at least 48 px tall).
+  behindButton: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.four,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   loginPrompt: {
     flexDirection: 'row',
