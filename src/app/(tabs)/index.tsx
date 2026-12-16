@@ -110,7 +110,8 @@ export default function NearbyScreen() {
   // The location the current list was (or is being) loaded for, so Try again can reuse it.
   const lastPoint = useRef<SearchPoint | null>(null);
   // Ahead-only filter, kept in memory only (never saved or sent anywhere):
-  // the previous GPS fix, and the direction of travel worked out for the current fix (null = none yet).
+  // the spot the last direction was measured from, and the last known direction of travel
+  // (null = none ever known, so every stop shows).
   const previousFix = useRef<SearchPoint | null>(null);
   const travelHeading = useRef<number | null>(null);
 
@@ -166,10 +167,12 @@ export default function NearbyScreen() {
           setStatus('noLocation');
           return;
         }
-        // New GPS fix: compare it to the previous one for a direction of travel, then remember it.
+        // New GPS fix: after moving 0.1 mi or more, work out a new direction and measure from here next time.
+        // Less than 0.1 mi (stopped or creeping): keep the last known direction and the same starting spot.
         const previous = previousFix.current;
-        travelHeading.current = previous ? travelDirection(previous, point) : null;
-        previousFix.current = point;
+        const direction = previous ? travelDirection(previous, point) : null;
+        if (direction !== null) travelHeading.current = direction;
+        if (!previous || direction !== null) previousFix.current = point;
         await loadPlaces(point, id, keepList);
       } finally {
         if (keepList) setRefreshing(false);
