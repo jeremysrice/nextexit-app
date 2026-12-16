@@ -27,6 +27,10 @@ const LOCATION_TIMEOUT_MS = 10_000;
 // How often Nearby refreshes itself while it's on screen.
 const AUTO_REFRESH_MS = 2 * 60 * 1000;
 const KM_PER_MILE = 1.609344;
+// Refresh: ask for a brand-new fix. On web, expo-location passes options straight to the browser,
+// whose default there is maximumAge: Infinity (any cached position). 0 = no cached position.
+// (expo-location's types don't list maximumAge, and iOS/Android already get a new fix each call.)
+const FRESH_FIX: Location.LocationOptions & { maximumAge: number } = { maximumAge: 0 };
 
 // Standard web links for directions; each opens the app if it's installed.
 const DIRECTIONS_LINKS = [
@@ -49,8 +53,9 @@ type Status = 'loading' | 'noLocation' | 'error' | 'ready';
 /**
  * The user's location, or null if they say no, it errors,
  * or no location comes back within 10 seconds of permission being given.
+ * fresh (Refresh and auto-refresh): never reuse a cached position.
  */
-async function getUserLocation(): Promise<SearchPoint | null> {
+async function getUserLocation(fresh = false): Promise<SearchPoint | null> {
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return null;
@@ -60,7 +65,10 @@ async function getUserLocation(): Promise<SearchPoint | null> {
       timer = setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS);
     });
     try {
-      const position = await Promise.race([Location.getCurrentPositionAsync(), timeout]);
+      const position = await Promise.race([
+        Location.getCurrentPositionAsync(fresh && Platform.OS === 'web' ? FRESH_FIX : undefined),
+        timeout,
+      ]);
       if (!position) return null;
       return { lat: position.coords.latitude, lon: position.coords.longitude };
     } finally {
@@ -146,7 +154,7 @@ export default function NearbyScreen() {
       }
 
       try {
-        const point = await getUserLocation();
+        const point = await getUserLocation(keepList);
         if (id !== loadId.current) return;
         if (!point && keepList) {
           setRefreshError(NO_LOCATION);
