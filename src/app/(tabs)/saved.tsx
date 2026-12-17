@@ -225,33 +225,39 @@ export default function SavedScreen() {
     message = 'Save stops from the Nearby screen to see a list here.';
   }
 
+  // The title and name show in every state: loading, error, empty and the list.
+  const header = (
+    <ThemedView style={styles.header}>
+      <PageTitle large>Saved</PageTitle>
+      {deleteError && (
+        <ThemedText type="small" style={styles.error}>
+          {deleteError}
+        </ThemedText>
+      )}
+    </ThemedView>
+  );
+
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <HighwayBackground />
       {message ? (
-        <ThemedView style={styles.centered}>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            {message}
-          </ThemedText>
-        </ThemedView>
+        <View style={[styles.list, styles.flex]}>
+          {header}
+          <ThemedView style={styles.centered}>
+            <ThemedText style={styles.centerText} themeColor="textSecondary">
+              {message}
+            </ThemedText>
+          </ThemedView>
+        </View>
       ) : (
         <FlatList
           data={stops}
           keyExtractor={(stop) => stop._id}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            <ThemedView style={styles.header}>
-              <PageTitle large>Saved</PageTitle>
-              {deleteError && (
-                <ThemedText type="small" style={styles.error}>
-                  {deleteError}
-                </ThemedText>
-              )}
-            </ThemedView>
-          }
+          ListHeaderComponent={header}
           renderItem={({ item }) => {
             const editing = editingId === item._id;
             const otherEditing = editingId !== null && !editing;
