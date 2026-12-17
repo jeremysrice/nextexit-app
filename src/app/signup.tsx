@@ -21,6 +21,8 @@ import { useTheme } from '@/hooks/use-theme';
 const CANT_REACH = "Can't reach the server. Check your connection or try again in a minute.";
 const WAKING_UP = 'Waking up the server… this can take up to a minute.';
 const MIN_PASSWORD = 8;
+// See-through gray for the Back to Nearby button: same as the Nearby log-in panel (LOGIN_PANEL).
+const LOGIN_PANEL = 'rgba(128, 128, 128, 0.4)';
 
 type ServerBody = { error?: unknown; message?: unknown } | null;
 
@@ -117,9 +119,14 @@ export default function SignupScreen() {
         <ThemedView style={styles.topBar}>
           <Pressable
             onPress={() => router.replace('/')}
-            accessibilityRole="link"
-            style={({ pressed }) => pressed && styles.dimmed}>
-            <ThemedText type="linkPrimary">← Back to Nearby</ThemedText>
+            accessibilityRole="button"
+            accessibilityLabel="Back to Nearby"
+            style={({ pressed }) => [
+              styles.backButton,
+              { backgroundColor: LOGIN_PANEL, borderColor: theme.backgroundSelected },
+              pressed && styles.dimmed,
+            ]}>
+            <ThemedText style={styles.backText}>← Back to Nearby</ThemedText>
           </Pressable>
         </ThemedView>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -225,6 +232,16 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
     backgroundColor: 'transparent',
   },
+  // Big, easy-to-tap target so a driver can leave the sign-up screen fast.
+  backButton: {
+    minHeight: 56,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backText: { fontSize: 18, fontWeight: '600' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',

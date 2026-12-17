@@ -21,6 +21,8 @@ import { setFirstName, setToken } from '@/lib/api';
 
 const CANT_REACH = "Can't reach the server. Check your connection or try again in a minute.";
 const WAKING_UP = 'Waking up the server… this can take up to a minute.';
+// See-through gray for the Back to Nearby button: same as the Nearby log-in panel (LOGIN_PANEL).
+const LOGIN_PANEL = 'rgba(128, 128, 128, 0.4)';
 
 type ServerBody = {
   token?: unknown;
@@ -125,7 +127,7 @@ export default function LoginScreen() {
             accessibilityLabel="Back to Nearby"
             style={({ pressed }) => [
               styles.backButton,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+              { backgroundColor: LOGIN_PANEL, borderColor: theme.backgroundSelected },
               pressed && styles.dimmed,
             ]}>
             <ThemedText style={styles.backText}>← Back to Nearby</ThemedText>
