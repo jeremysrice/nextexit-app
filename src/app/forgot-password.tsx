@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HighwayBackground } from '@/components/highway-background';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { API_URL } from '@/constants/api';
@@ -99,6 +100,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
+      <HighwayBackground />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -182,6 +184,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
+    backgroundColor: 'transparent',
   },
   scrollContent: {
     flexGrow: 1,
@@ -189,7 +192,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.four,
   },
-  form: { width: '100%', maxWidth: 400, gap: Spacing.three },
+  form: { width: '100%', maxWidth: 400, gap: Spacing.three, backgroundColor: 'transparent' },
   input: {
     borderWidth: 1,
     borderRadius: Spacing.three,
