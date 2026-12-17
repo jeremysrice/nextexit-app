@@ -34,6 +34,9 @@ const MODE_TEXT = '#11181C';
 // "Nothing ahead" buttons: construction-zone orange with black bold text (about 8.6:1 contrast).
 const ZONE_ORANGE = '#F28C28';
 const ZONE_TEXT = '#000000';
+// Logged-out "Log in to save stops." panel: see-through gray, so it stands out from the photo.
+// Works in light mode (black text, about 13:1) and dark mode (white text, about 12:1).
+const LOGIN_PANEL = 'rgba(128, 128, 128, 0.4)';
 // Refresh: ask for a brand-new fix. On web, expo-location passes options straight to the browser,
 // whose default there is maximumAge: Infinity (any cached position). 0 = no cached position.
 // (expo-location's types don't list maximumAge, and iOS/Android already get a new fix each call.)
@@ -442,8 +445,8 @@ export default function NearbyScreen() {
         </Pressable>
       )}
       {loggedIn === false && (
-        <ThemedView type="backgroundElement" style={styles.loginPrompt}>
-          <ThemedText type="small">Log in to save stops.</ThemedText>
+        <ThemedView style={styles.loginPrompt}>
+          <ThemedText type="default">Log in to save stops.</ThemedText>
           <Pressable
             onPress={() => router.push('/login')}
             accessibilityRole="button"
@@ -731,6 +734,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
     padding: Spacing.three,
     borderRadius: Spacing.three,
+    backgroundColor: LOGIN_PANEL,
   },
   loginButton: {
     borderRadius: Spacing.two,
