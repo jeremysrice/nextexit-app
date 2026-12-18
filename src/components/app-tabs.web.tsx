@@ -7,11 +7,15 @@ import {
   TabListProps,
 } from 'expo-router/ui';
 import type { ComponentProps } from 'react';
-import { Pressable, View, StyleSheet } from 'react-native';
+import { Pressable, View, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { MaxContentWidth, SignColors, Spacing } from '@/constants/theme';
 
 import { ThemedText } from './themed-text';
+
+// Below this width (phones) the bar uses less padding, so it fits on a 360-pixel screen.
+// At this width and wider it looks exactly as before.
+const NARROW_WIDTH = 480;
 
 export default function AppTabs() {
   return (
@@ -37,10 +41,16 @@ export default function AppTabs() {
 type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'>;
 
 export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
+  const narrow = useWindowDimensions().width < NARROW_WIDTH;
   return (
     <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
       {/* Selected tab: a white pill with green bold text. Others: white text on the green bar. */}
-      <View style={[styles.tabButtonView, isFocused && styles.tabButtonSelected]}>
+      <View
+        style={[
+          styles.tabButtonView,
+          narrow && styles.tabButtonViewNarrow,
+          isFocused && styles.tabButtonSelected,
+        ]}>
         <ThemedText
           type="small"
           style={isFocused ? styles.tabTextSelected : styles.tabText}>
@@ -52,11 +62,12 @@ export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
 }
 
 export function CustomTabList(props: TabListProps) {
+  const narrow = useWindowDimensions().width < NARROW_WIDTH;
   return (
-    <View {...props} style={styles.tabListContainer}>
+    <View {...props} style={[styles.tabListContainer, narrow && styles.tabListContainerNarrow]}>
       <View style={styles.innerContainer}>
         {/* Road-sign trim: a thin white line just inside the green edge. */}
-        <View style={styles.signTrim}>
+        <View style={[styles.signTrim, narrow && styles.signTrimNarrow]}>
           <ThemedText type="smallBold" style={styles.brandText}>
             NextExit
           </ThemedText>
@@ -77,6 +88,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
   },
+  tabListContainerNarrow: { padding: Spacing.two },
   innerContainer: {
     // The green edge outside the white trim: about 4 pixels.
     padding: Spacing.one,
@@ -98,6 +110,7 @@ const styles = StyleSheet.create({
     // 4 pixels less than the outer corner, so the trim curves evenly with the green edge.
     borderRadius: Spacing.five - Spacing.one,
   },
+  signTrimNarrow: { gap: Spacing.one, paddingHorizontal: Spacing.three },
   brandText: {
     marginRight: 'auto',
     color: SignColors.onSign,
@@ -110,6 +123,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
   },
+  tabButtonViewNarrow: { paddingHorizontal: Spacing.two },
   tabButtonSelected: { backgroundColor: SignColors.onSign },
   tabText: { color: SignColors.onSign },
   tabTextSelected: { color: SignColors.highwayGreen, fontWeight: 700 },
