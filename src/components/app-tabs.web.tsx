@@ -113,7 +113,13 @@ const styles = StyleSheet.create({
   signTrimNarrow: { gap: Spacing.one, paddingHorizontal: Spacing.three },
   brandText: {
     marginRight: 'auto',
-    color: SignColors.onSign,
+    // The app's title: sign yellow and heavier than the white tab links, so it doesn't read as a tab.
+    color: SignColors.alertOnSign,
+    fontWeight: 800,
+    letterSpacing: 0.5,
+    // 4 pixels bigger than the smallBold text style (14). The line height stays 20, so the bar doesn't get taller.
+    fontSize: 18,
+    lineHeight: 20,
   },
   pressed: {
     opacity: 0.7,
