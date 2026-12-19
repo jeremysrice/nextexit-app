@@ -30,10 +30,11 @@ I ran these from the Chrome DevTools Console on the live app instead of Postman.
 3. Another user's data → status 403 on GET, PUT and DELETE, DB effect: none, Sheetz and its note unchanged.
 4. Bad input → status 400 on POST (injection name) and PUT (201-character note), DB effect: none.
 5. Oversized upload → skipped because NextExit has no uploads. I removed them Dec 11.
+6. Broken JSON POST to /stops on the live server, 400 "Invalid request body", nothing saved.
 
 ## What I found and fixed
 
-Nothing failed. Every check passed and every attack got a clean refusal, with nothing changed in the database. No fixes needed.
+My program director found that broken JSON in a request body got a 500 "Something went wrong" instead of a 400. I fixed it the same day: middleware/errorHandler.js now sends 400 "Invalid request body" when express.json can't read the body, and a new test proves it.
 
 ## Remaining risk
 
