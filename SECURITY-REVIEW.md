@@ -19,7 +19,7 @@ None failed. I checked each one in my real code and database:
 11. No console.log prints a password, token or request body.
 12. npm audit on the server: 2 moderate, 0 critical.
 
-The app repo's .env is committed on purpose. It only holds the public server address, which ends up in every visitor's browser anyway. A git grep of the app repo found no secrets.
+The app repo no longer commits .env. The public server address now lives in src/constants/api.ts, and .env.example shows the variable name. It only holds the public server address, which ends up in every visitor's browser anyway. A git grep of the app repo found no secrets.
 
 ## What I tried to break
 
