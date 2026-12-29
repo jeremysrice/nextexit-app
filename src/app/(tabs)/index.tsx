@@ -26,7 +26,7 @@ const FAILED = 'Unable to complete requests at this time. Please try again later
 const NO_LOCATION = 'Turn on location to see stops near you.';
 const LOCATION_TIMEOUT_MS = 10_000;
 // How often Nearby refreshes itself while it's on screen.
-const AUTO_REFRESH_MS = 2 * 60 * 1000;
+const AUTO_REFRESH_MS = 60 * 1000;
 const KM_PER_MILE = 1.609344;
 // Mode line under "Nearby": a yellow highlight with dark text (about 15:1 contrast).
 const MODE_HIGHLIGHT = '#FFE08A';
